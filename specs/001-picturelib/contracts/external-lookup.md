@@ -12,7 +12,9 @@
 - 응답은 Kodi 디렉토리(`xbmcplugin`)다. 콘텐츠 유형은 `images`다.
 - **정렬 방법**(2026-12-25): 사진 항목이 하나라도 있는 `/v1/` 목록은 `addSortMethod`를 다음 순서로 부른다: `UNSORTED`(Kodi 이름
   "기본", 목록의 순서), `LABEL`(이름), `FULLPATH`(경로), `SIZE`(크기), `DATE`(날짜). 모두 `labelMask="%L"`이다(Kodi의 기본값
-  `%T`는 라벨을 바꾼다). 폴더만 있는 목록과 `/internal/` 목록은 부르지 않는다. `addSortMethod`는 응답의 항목 순서를 바꾸지 않는다.
+  `%T`는 라벨을 바꾼다). 폴더만 있는 목록은 `UNSORTED`, `LABEL`, `FULLPATH`만 같은 순서와
+  `labelMask`로 부른다(2026-12-28: 하나도 부르지 않으면 Kodi가 정렬 안 함을 "날짜"라는 이름으로 넣는다). 빈 목록과
+  `/internal/` 목록은 부르지 않는다. `addSortMethod`는 응답의 항목 순서를 바꾸지 않는다.
   `SORT_METHOD_DATE_TAKEN`은 Kodi 21.3의 `CPluginDirectory::AddSortMethod`가 무시하므로 쓰지 않는다.
 - 모든 사진 목록은 최종 단계 유효성 검사(PRD §7.9)를 거친다. 접근할 수 없는 항목은 빠지고 DB는 바뀌지 않는다.
 - **제한된 Source**(PRD §9.4: 공유 허용이 꺼졌거나 지금 잠겨 있는 Picture Source)는 없는 것처럼 다룬다. Source 경로는

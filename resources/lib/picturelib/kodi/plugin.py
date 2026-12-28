@@ -43,14 +43,19 @@ class Item(NamedTuple):
     date: str | None = None
 
 
-# What Kodi's "Sort by" offers for a list with pictures. Kodi selects the first one unless the user
-# chose another for the path (``CGUIViewStateFromItems``), so unsorted, the add-on's own order, is
-# first. The sort by date reads :attr:`Item.date`; the one by date taken cannot be offered:
-# ``CPluginDirectory::AddSortMethod`` ignores it (21.3).
-_SORT_METHODS = (
+# What Kodi's "Sort by" offers for a list of folders alone: no size or date, which folder items do
+# not have. Kodi selects the first one unless the user chose another for the path
+# (``CGUIViewStateFromItems``), so unsorted, the add-on's own order, is first.
+_FOLDER_SORT_METHODS = (
     xbmcplugin.SORT_METHOD_UNSORTED,
     xbmcplugin.SORT_METHOD_LABEL,
     xbmcplugin.SORT_METHOD_FULLPATH,
+)
+# What it offers for a list with pictures: the same, then size and date. The sort by date reads
+# :attr:`Item.date`; the one by date taken cannot be offered: ``CPluginDirectory::AddSortMethod``
+# ignores it (21.3).
+_SORT_METHODS = (
+    *_FOLDER_SORT_METHODS,
     xbmcplugin.SORT_METHOD_SIZE,
     xbmcplugin.SORT_METHOD_DATE,
 )
@@ -155,12 +160,16 @@ def add_items(items: Sequence[Item]) -> None:
     xbmcplugin.addDirectoryItems(handle(), entries, len(entries))
 
 
-def add_sort_methods() -> None:
-    """Let the user sort this invocation's directory in Kodi: :data:`_SORT_METHODS`.
+def add_sort_methods(*, folders_only: bool) -> None:
+    """Let the user sort this invocation's directory in Kodi.
 
     The second label's mask stays Kodi's: the size or date when sorted by it.
+
+    Args:
+        folders_only: Whether the directory has folders alone: it then offers
+            :data:`_FOLDER_SORT_METHODS`, else :data:`_SORT_METHODS`.
     """
-    for method in _SORT_METHODS:
+    for method in _FOLDER_SORT_METHODS if folders_only else _SORT_METHODS:
         xbmcplugin.addSortMethod(handle(), method, labelMask=_LABEL_MASK)
 
 

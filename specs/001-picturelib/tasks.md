@@ -2348,6 +2348,9 @@ Path 범주를 더한다(시안 `docs/drafts/path.pdf`). Path 조건은 T260–T
   먼저다(tdd-agent).
 - [X] T280 [US2] 외부 조회 `/albums` 루트(`/v1/`·`/v2/`)가 앨범 노드 뒤에 사용자 앨범 폴더를 모두 보인다
   (2026-12-26 사용자 요청, external-lookup §2·§6). 테스트가 먼저다(tdd-agent).
+- [X] T281 [US2] 폴더만 있는 모든 외부 조회 목록(`/v1/`·`/v2/`)에 Kodi 정렬 방법 기본, 이름, 경로를 등록한다(2026-12-28 사용자
+  요청, PRD §7.10, spec FR-066, 계약 external-lookup §1, research R12 addendum). 테스트가 먼저다(tdd-agent). 실기 확인 완료(quickstart
+  Q30 ⑤, 사용자, 2026-12-28).
 
 ---
 

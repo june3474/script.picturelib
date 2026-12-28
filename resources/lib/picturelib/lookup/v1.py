@@ -63,9 +63,10 @@ the same routes, parameters, errors and notices: what is said of ``/v1/`` below 
   skin widget loads on Home neither shows nor uses up the notice. Once shown, the check costs one
   home-property read; the window is queried last (it takes Kodi's GUI lock), only while a network
   Source has records.
-- A list with at least one picture or video clip offers Kodi's sort methods
-  (``plugin.add_sort_methods``), the list's own order first. Lists of folders alone offer none:
-  folders have no size or date to sort by.
+- Every list with items offers Kodi's sort methods (``plugin.add_sort_methods``), the list's own
+  order first, then label and full path; one with at least one picture or video clip also size and
+  date, which folders do not have. Lists of folders alone offer theirs because Kodi gives a list
+  that offers none a single method misleadingly named "Date" (T281). An empty list offers none.
 - An album (``/v1/albums?id=``) whose first page is empty although its database result is not
   (the validity check left out every picture) shows a notice that a Source may be unreachable,
   on every such opening in a media window (PRD §7.11.1). Lists with pictures, albums empty in the
@@ -878,9 +879,11 @@ def _answer(
     _notify_network(conn, roots, restricted.roots)
     items = answer(_Request(conn, params, mode, roots, restricted.roots, version))
     # Here, not in the router, so the slideshow's ``/internal/`` list, whose labels carry its
-    # order, never offers another one.
-    if any(not item.is_folder for item in items):
-        plugin.add_sort_methods()
+    # order, never offers another one. Lists of folders alone offer methods too: for a list without
+    # any, Kodi (``PluginDirectory.cpp``, 21.3) adds its unsorted one under the name "Date", which
+    # misleads (T281). An empty list has nothing to sort.
+    if items:
+        plugin.add_sort_methods(folders_only=all(item.is_folder for item in items))
     return plugin.Listing(items, not restricted.possible)
 
 

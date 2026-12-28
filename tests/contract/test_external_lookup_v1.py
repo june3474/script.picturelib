@@ -3493,6 +3493,8 @@ def test_folder_items_carry_no_date(
 # (sortMethod, labelMask, label2Mask) in the order offered: unsorted, label, full path, size and
 # date, by the values of Kodi's enum SORT_METHOD (SortFileItem.h, 20.5 and 21.3).
 SORT_METHODS = [(method, "%L", "") for method in (40, 1, 35, 4, 3)]
+# The same for a list of folders alone: no size and date, which folder items do not have (T281).
+FOLDER_SORT_METHODS = [(method, "%L", "") for method in (40, 1, 35)]
 
 
 def _sort_methods(kodi: fakekodi.State) -> list[tuple[object, object, object]]:
@@ -3564,16 +3566,21 @@ def test_picture_list_offers_kodis_sort_methods_unsorted_first(
         pytest.param("/v1/lastfolders", id="last-folders"),
         pytest.param("/v1/dates", id="years"),
         pytest.param("/v1/places", id="cities"),
+        pytest.param(f"/v1/albums?name={quote('상자')}", id="path-in-album-of-subfolders"),
+        pytest.param("/v2/folders?path={root}", id="v2-folder-of-folders"),
     ],
 )
-def test_folder_only_list_offers_no_sort_methods(
+def test_folder_only_list_offers_unsorted_label_and_path(
     library_db: sqlite3.Connection,
     make_source: SourceBuilder,
     get: Get,
     kodi: fakekodi.State,
     url: str,
 ) -> None:
-    """Folders have no size or date to sort by, and their order means something: it stays.
+    """Folders sort by label and path; they have no size or date. The add-on's order is first.
+
+    A list that offers no method gets one from Kodi, unsorted but named "Date"
+    (``PluginDirectory.cpp``, 21.3), which misleads (T281).
 
     Args:
         library_db: A library connection.
@@ -3584,11 +3591,13 @@ def test_folder_only_list_offers_no_sort_methods(
     """
     fields: Fields = {"country": KOREA, "city": SEOUL}
     _, root, _ = _library(library_db, make_source, {"Box/a.jpg": fields})
+    # The root holds only the subfolder Box, so this album's list has no picture of its own.
+    smart_album(library_db, "상자", smart_query({"path": [Condition("items", "in", root)]}))
 
     listing = get(url.replace("{root}", quote(root)))
 
     assert listing.entries and all(e.is_folder for e in listing.entries)
-    assert _sort_methods(kodi) == []
+    assert _sort_methods(kodi) == FOLDER_SORT_METHODS
 
 
 @pytest.mark.parametrize(
