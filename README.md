@@ -1,6 +1,6 @@
 # PictureLib
 
-PictureLib is a Kodi add-on that keeps its own SQLite library of the pictures and short video clips in your picture sources. It offers browsing by folder, last folder, date, and place; user albums; lookup paths for skins and other add-ons; and an enhanced recursive slideshow.
+PictureLib is a Kodi add-on that keeps its own SQLite library of the pictures and short video clips in your picture sources. It offers browsing by folder, last folder, date, and place; user albums; lookup paths for skins and other add-ons; and an enhanced recursive slideshow. If you use one of the Arctic skins by jurialmunkey, you can use PictureLib to build a picture menu on the home screen as attractive as the ones for movies and music.
 
 **PictureLib never creates, modifies, or deletes your original picture or video files or folders.**
 
