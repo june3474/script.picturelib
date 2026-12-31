@@ -10,7 +10,8 @@
 	with thin separators. Text in font13 (Kodi's fallback font), the path in font12, one size smaller
 	(Estuary: 25 against 30 pixels); a skin without font12 shows font13 there (GUIFontManager::GetFont
 	falls back to font13 in Kodi 20.5 and 21.3). Only the add-on's own images in ../media:
-	white.png tinted with colordiffuse, and the white icons arrow_add.png (on the add button) and
+	white.png tinted with colordiffuse, and the white icons arrow_add.png (on the add button),
+	row_check.png (on selected rows) and
 	poster_auto.png (the poster for "Auto (first picture)", set by the Python). The name field is a
 	button drawn as an input field: a dark inset with a 2-pixel border, the accent colour when
 	focused. The poster is drawn on a button that changes it, at the right end of the heading bar:
@@ -30,6 +31,10 @@
 	its panel background's right edge, as in the album list; showonepage false makes Kodi show it only
 	when the list has more rows than fit. No arrow leads to a bar; after a mouse click on it, left
 	goes back to its list and right where right on the list goes.
+	A selected row of either list shows a check mark before its icon, as the tint alone is easy to
+	miss. The mark is the add-on's own image, not a character, so it shows with every skin and font.
+	Its column is reserved on every row, so icon, name and count do not move when a row is selected
+	or deselected; the name gives up the room, not the count, which must fit "1,000,000 items".
 -->
 <window>
 	<defaultcontrol always="true">51</defaultcontrol>
@@ -271,7 +276,17 @@
 					<visible>ListItem.IsSelected</visible>
 				</control>
 				<control type="image">
-					<left>10</left>
+					<description>The check mark of a selected row; its drawing is in the middle of the box, clear of the icon</description>
+					<left>8</left>
+					<top>11</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected</visible>
+				</control>
+				<control type="image">
+					<left>46</left>
 					<top>8</top>
 					<width>50</width>
 					<height>50</height>
@@ -279,9 +294,9 @@
 					<texture>$INFO[ListItem.Art(icon)]</texture>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>580</width>
+					<width>552</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -290,9 +305,9 @@
 					<visible>String.IsEmpty(ListItem.Label2)</visible>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>340</width>
+					<width>312</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -348,7 +363,17 @@
 					<visible>!Control.HasFocus(51)</visible>
 				</control>
 				<control type="image">
-					<left>10</left>
+					<description>The check mark of a selected row; its drawing is in the middle of the box, clear of the icon</description>
+					<left>8</left>
+					<top>11</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected</visible>
+				</control>
+				<control type="image">
+					<left>46</left>
 					<top>8</top>
 					<width>50</width>
 					<height>50</height>
@@ -356,9 +381,9 @@
 					<texture>$INFO[ListItem.Art(icon)]</texture>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>580</width>
+					<width>552</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -368,9 +393,9 @@
 					<visible>String.IsEmpty(ListItem.Label2)</visible>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>340</width>
+					<width>312</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -462,7 +487,17 @@
 					<visible>ListItem.IsSelected</visible>
 				</control>
 				<control type="image">
-					<left>10</left>
+					<description>The check mark of a selected row; its drawing is in the middle of the box, clear of the icon</description>
+					<left>8</left>
+					<top>11</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected</visible>
+				</control>
+				<control type="image">
+					<left>46</left>
 					<top>8</top>
 					<width>50</width>
 					<height>50</height>
@@ -470,9 +505,9 @@
 					<texture>$INFO[ListItem.Art(icon)]</texture>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>580</width>
+					<width>552</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -481,9 +516,9 @@
 					<visible>String.IsEmpty(ListItem.Label2)</visible>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>340</width>
+					<width>312</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -539,7 +574,17 @@
 					<visible>!Control.HasFocus(50)</visible>
 				</control>
 				<control type="image">
-					<left>10</left>
+					<description>The check mark of a selected row; its drawing is in the middle of the box, clear of the icon</description>
+					<left>8</left>
+					<top>11</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected</visible>
+				</control>
+				<control type="image">
+					<left>46</left>
 					<top>8</top>
 					<width>50</width>
 					<height>50</height>
@@ -547,9 +592,9 @@
 					<texture>$INFO[ListItem.Art(icon)]</texture>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>580</width>
+					<width>552</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -559,9 +604,9 @@
 					<visible>String.IsEmpty(ListItem.Label2)</visible>
 				</control>
 				<control type="label">
-					<left>80</left>
+					<left>108</left>
 					<top>0</top>
-					<width>340</width>
+					<width>312</width>
 					<height>66</height>
 					<font>font13</font>
 					<aligny>center</aligny>

@@ -204,11 +204,15 @@ def test_overview_has_the_code_the_icons_and_the_place_data_apart() -> None:
     assert "GeoNames" in sections[3]
 
 
-def test_overview_code_section_covers_white_png_but_not_the_icons() -> None:
-    """The GPL covers the add-on's own ``white.png``; it never claims an Ionicons icon."""
+def test_overview_code_section_covers_the_own_images_but_not_the_icons() -> None:
+    """The GPL covers the add-on's own images; it never claims an Ionicons icon.
+
+    ``row_check.png`` was drawn for PictureLib, so without this it would ship with no license.
+    """
     code = _overview_sections()[1]
 
     assert "resources/skins/Default/media/white.png" in code
+    assert "resources/skins/Default/media/row_check.png" in code
     assert [name for name in _ICONS if name in code] == []
 
 
@@ -332,7 +336,7 @@ def test_icon_license_file_lists_exactly_the_images_of_its_folder() -> None:
     """``LICENSE-icons.txt`` has an entry for every image beside it, and for no other file."""
     images = sorted(p.name for p in ICON_DIR.iterdir() if p.suffix == ".png")
 
-    assert sorted(_icon_entries()) == images == [*_ICONS, "white.png"]
+    assert sorted(_icon_entries()) == images == [*_ICONS, "row_check.png", "white.png"]
 
 
 def test_icon_license_file_gives_album_dark_png_the_mit_license_of_ionic() -> None:

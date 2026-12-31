@@ -18,7 +18,8 @@ General Public License for more details. The full text of version 2 is in item 4
 
 Covers everything except items 2 and 3: the Python code (default.py, service.py, context_*.py,
 resources/lib/, tools/), the tests, resources/settings.xml, resources/language/, the skin XML
-files in resources/skins/Default/1080i/, resources/skins/Default/media/white.png and the documents.
+files in resources/skins/Default/1080i/, resources/skins/Default/media/white.png,
+resources/skins/Default/media/row_check.png and the documents.
 
 2. Icons: album_dark.png, album_white.png, arrow_add.png, bulb.png, chevron_down.png, chevron_forward.png and poster_auto.png (MIT License, Ionicons)
 -----------------------------------------------------------------------------------------------------------------------------------------------------

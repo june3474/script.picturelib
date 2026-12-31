@@ -75,5 +75,11 @@ poster_auto.png
   notice is in LICENSE.txt (item 2) and must stay with every copy of this icon.
   The MIT License covers this icon only, not the code of PictureLib (GPL-2.0-or-later).
 
+row_check.png
+  A white check mark drawn for PictureLib (two straight strokes with round ends, transparent
+  background, 512 x 512 pixels); the album list and the standard album manager show it on a
+  selected row. It is not taken from a font or an icon set, and has the license of the code
+  (GPL-2.0-or-later).
+
 white.png
   A plain white image made for PictureLib; the windows tint it with colors.

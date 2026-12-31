@@ -4,12 +4,16 @@
 	Looks like Kodi's settings dialogs: the screen behind is dimmed, and a dark panel with a
 	lighter border holds a title bar, the list (on a lighter shade) and the buttons. Text in font13
 	(Kodi's fallback font); the group headings and the hint in font12, one size smaller (a skin
-	without font12 shows font13 there). Only the add-on's own white.png in ../media, tinted with
-	colordiffuse. An album row shows the album icon, name and result count, and no poster (user
+	without font12 shows font13 there). Only the add-on's own images in ../media: white.png, tinted
+	with colordiffuse, row_check.png (on selected albums), and the icons named below. An album row
+	shows the album icon, name and result count, and no poster (user
 	decision 2026-11-17); the icon is list item art the Python gives as the absolute path of the
 	add-on's ../media/album_white.png, the same for every album. A system album's name is greyer,
 	as if disabled: it cannot be edited or deleted (T176); on the cursor's row it is as bright as a
 	user album's (T177).
+	A selected album's row shows a check mark before the icon, as the tint alone is easy to miss: an
+	image, not a character, so it shows with every skin and font. Its column is reserved on every
+	album row, so nothing moves when a row is selected or deselected; the group headings have none.
 	The list holds two group headings, "System" and "User", as Kodi's settings dialogs do: an item
 	with the property header set, drawn as its text (the Python's label, such as "System (5)") over a
 	thin line, with no icon, count or selection tint; every control of an album row but the cursor's
@@ -144,7 +148,17 @@
 					<visible>ListItem.IsSelected + String.IsEmpty(ListItem.Property(header))</visible>
 				</control>
 				<control type="image">
-					<left>14</left>
+					<description>The check mark of a selected album; its drawing is in the middle of the box, clear of the icon; never on a heading</description>
+					<left>4</left>
+					<top>13</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected + String.IsEmpty(ListItem.Property(header))</visible>
+				</control>
+				<control type="image">
+					<left>54</left>
 					<top>15</top>
 					<width>40</width>
 					<height>40</height>
@@ -153,9 +167,9 @@
 					<visible>String.IsEmpty(ListItem.Property(header))</visible>
 				</control>
 				<control type="label">
-					<left>70</left>
+					<left>110</left>
 					<top>0</top>
-					<width>830</width>
+					<width>790</width>
 					<height>70</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -166,9 +180,9 @@
 				</control>
 				<control type="label">
 					<description>A system album's name, greyer</description>
-					<left>70</left>
+					<left>110</left>
 					<top>0</top>
-					<width>830</width>
+					<width>790</width>
 					<height>70</height>
 					<font>font13</font>
 					<aligny>center</aligny>
@@ -267,7 +281,17 @@
 					<visible>!Control.HasFocus(50)</visible>
 				</control>
 				<control type="image">
-					<left>14</left>
+					<description>The check mark of a selected album; its drawing is in the middle of the box, clear of the icon; never on a heading</description>
+					<left>4</left>
+					<top>13</top>
+					<width>44</width>
+					<height>44</height>
+					<aspectratio>keep</aspectratio>
+					<texture>row_check.png</texture>
+					<visible>ListItem.IsSelected + String.IsEmpty(ListItem.Property(header))</visible>
+				</control>
+				<control type="image">
+					<left>54</left>
 					<top>15</top>
 					<width>40</width>
 					<height>40</height>
@@ -276,9 +300,9 @@
 					<visible>String.IsEmpty(ListItem.Property(header))</visible>
 				</control>
 				<control type="label">
-					<left>70</left>
+					<left>110</left>
 					<top>0</top>
-					<width>830</width>
+					<width>790</width>
 					<height>70</height>
 					<font>font13</font>
 					<aligny>center</aligny>

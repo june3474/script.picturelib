@@ -801,7 +801,7 @@ def test_no_control_of_an_album_row_extends_beyond_the_row(layout: str) -> None:
     row = _Rect(0, 0, ROW_WIDTH, ROW_HEIGHT)
     controls = list(_layout(layout).iter("control"))
 
-    assert len(controls) == {"itemlayout": 9, "focusedlayout": 11}[layout]
+    assert len(controls) == {"itemlayout": 10, "focusedlayout": 12}[layout]
     assert [_rect(c) for c in controls if not row.holds(_rect(c))] == []
 
 
@@ -1423,8 +1423,9 @@ def test_hint_text_stands_out_from_the_list_panel() -> None:
 def _hint_icon() -> ET.Element:
     """Find the album list window's one icon of its own: an image of a file other than white.png.
 
-    List item art (``$INFO[...]``) and the headings' chevrons (``chevron_*.png``, T178) are not
-    counted; the icon is searched in the whole window, list layouts included.
+    List item art (``$INFO[...]``), the headings' chevrons (``chevron_*.png``, T178) and the check
+    mark of selected albums (``row_check.png``) are not counted; the icon is searched in the whole
+    window, list layouts included.
 
     Returns:
         The image control.
@@ -1433,7 +1434,7 @@ def _hint_icon() -> ET.Element:
         c
         for c in _albums_window().iter("control")
         if c.get("type") == "image"
-        and c.findtext("texture", "") not in ("white.png", "")
+        and c.findtext("texture", "") not in ("white.png", _CHECK_MARK, "")
         and "$INFO[" not in c.findtext("texture", "")
         and not c.findtext("texture", "").startswith("chevron_")
     ]
@@ -1863,6 +1864,185 @@ def test_no_control_of_a_standard_manager_row_extends_beyond_the_row(
     row = _Rect(0, 0, int(element.get("width", "0")), int(element.get("height", "0")))
 
     assert [_rect(c) for c in element.iter("control") if not row.holds(_rect(c))] == []
+
+
+# The check mark before the icon of a selected row, in the manager's lists and in the album list:
+# the add-on's own white image, so it shows with every skin and font (a character shows only where
+# the skin's font has it). The drawing takes only the middle of its canvas: the control's box may
+# reach into the icon's box, the drawing must not.
+_CHECK_MARK = "row_check.png"
+
+
+def _check_mark(layout: ET.Element) -> ET.Element:
+    """Find the image control of a row that shows the check mark.
+
+    Args:
+        layout: The item layout.
+
+    Returns:
+        The one image control showing :data:`_CHECK_MARK`.
+    """
+    marks = [c for c in layout.iter("control") if c.findtext("texture") == _CHECK_MARK]
+    assert len(marks) == 1, "the row needs exactly one check mark image"
+    return marks[0]
+
+
+def _row_icon(layout: ET.Element) -> _Rect:
+    """Give the rectangle of a row's file, folder or album icon.
+
+    Args:
+        layout: The item layout.
+
+    Returns:
+        The rectangle of the image showing ``ListItem.Art(icon)``.
+    """
+    (icon,) = [
+        c for c in layout.iter("control") if c.findtext("texture") == "$INFO[ListItem.Art(icon)]"
+    ]
+    return _rect(icon)
+
+
+def _item_names(listed: str, layout: ET.Element) -> list[_Rect]:
+    """Give the rectangles of the labels that show an item's name in a list.
+
+    Args:
+        listed: A key of :data:`_LISTS`.
+        layout: An item layout of that list.
+
+    Returns:
+        The rectangles; in the album list a user and a system album's, not a group heading's,
+        which has no icon column.
+    """
+    if listed == "albums":
+        kinds = ("user", "system")
+        return [_rect(_album_label(layout, "ListItem.Label", kind)) for kind in kinds]
+    return [_rect(name) for name in _name_labels(layout)]
+
+
+@pytest.mark.parametrize("listed", _STANDARD_LISTS)
+@pytest.mark.parametrize("label2_empty", [True, False], ids=["picture", "folder"])
+@pytest.mark.parametrize(
+    ("layout", "focused"),
+    [("itemlayout", True), ("focusedlayout", True), ("focusedlayout", False)],
+    ids=["row", "focus", "cursor"],
+)
+def test_selecting_a_standard_manager_row_adds_only_the_check_mark_and_the_tint(
+    layout: str, focused: bool, label2_empty: bool, listed: str
+) -> None:
+    """A selected row shows the mark, an unselected one does not, and nothing else changes.
+
+    Icon, name and count are the same controls in both, so they keep their places when the user
+    selects or deselects the row.
+
+    Args:
+        layout: The list's item layout element.
+        focused: Whether the list has the focus.
+        label2_empty: Whether the item has no count.
+        listed: The list.
+    """
+    element = _list_layout(listed, layout)
+    base = {f"Control.HasFocus({_LISTS[listed][1]})": focused, _LABEL2_EMPTY: label2_empty}
+    plain = _shown(element, {**base, "ListItem.IsSelected": False})
+    selected = _shown(element, {**base, "ListItem.IsSelected": True})
+    added = [c for c in selected if c not in plain]
+
+    assert [c for c in plain if c not in selected] == []
+    assert [c.findtext("texture") for c in added] == ["white.png", _CHECK_MARK]
+
+
+@pytest.mark.parametrize(
+    ("kind", "textures"),
+    [
+        ("user", ["white.png", _CHECK_MARK]),
+        ("system", ["white.png", _CHECK_MARK]),
+        ("heading", []),
+        ("heading-folded", []),
+        ("heading-empty", []),
+    ],
+)
+@pytest.mark.parametrize("state", ["row", "focus", "cursor"])
+def test_selecting_an_album_list_row_adds_the_check_mark_and_the_tint_to_albums_only(
+    state: str, kind: str, textures: list[str]
+) -> None:
+    """A selected album, user or system, shows the mark and the tint; nothing else changes.
+
+    A group heading is never selected; were it, it would show neither.
+
+    Args:
+        state: How the row is drawn.
+        kind: The row's kind.
+        textures: The images selecting the row adds.
+    """
+    layout, focused, _ = _ROW_STATES[state]
+    element = _layout(layout)
+    plain = _shown(element, _row_infobools(kind, focused, selected=False))
+    selected = _shown(element, _row_infobools(kind, focused, selected=True))
+
+    assert [c for c in plain if c not in selected] == []
+    assert [c.findtext("texture") for c in selected if c not in plain] == textures
+
+
+@pytest.mark.parametrize("listed", list(_LISTS))
+@pytest.mark.parametrize("layout", ["itemlayout", "focusedlayout"])
+def test_check_mark_keeps_the_white_of_its_image(layout: str, listed: str) -> None:
+    """No tint darkens the mark or makes it translucent (its image is white: ``WHITE_ICONS``).
+
+    Args:
+        layout: The list's item layout element.
+        listed: The list.
+    """
+    assert _diffuse(_check_mark(_list_layout(listed, layout))) == (1.0, (255, 255, 255))
+
+
+@pytest.mark.parametrize("listed", list(_LISTS))
+@pytest.mark.parametrize("layout", ["itemlayout", "focusedlayout"])
+def test_check_mark_lies_between_the_cursor_strip_and_the_icon(layout: str, listed: str) -> None:
+    """The mark's drawing, read from its PNG, clears the cursor's strip on its left and the icon.
+
+    Args:
+        layout: The list's item layout element.
+        listed: The list.
+    """
+    element = _list_layout(listed, layout)
+    mark = _rect(_check_mark(element))
+    first, end, canvas = _drawn_columns(_CHECK_MARK)
+    # The strip is in the focused layout only; the tints span the row.
+    strips = [_right(_rect(b)) for b in _bars(element) if _rect(b).width < _middle(listed)]
+
+    # Both are square, so the image fills the box and one scale fits both directions.
+    assert mark.width == mark.height
+    assert max([0, *strips]) <= mark.left + first * mark.width / canvas
+    assert mark.left + end * mark.width / canvas <= _row_icon(element).left
+
+
+@pytest.mark.parametrize("listed", list(_LISTS))
+@pytest.mark.parametrize("layout", ["itemlayout", "focusedlayout"])
+def test_check_mark_is_level_with_the_icon_and_the_name(layout: str, listed: str) -> None:
+    """Mark, icon and name have the same vertical middle.
+
+    Args:
+        layout: The list's item layout element.
+        listed: The list.
+    """
+    element = _list_layout(listed, layout)
+    rects = [_rect(_check_mark(element)), _row_icon(element), *_item_names(listed, element)]
+
+    assert len({r.top * 2 + r.height for r in rects}) == 1
+
+
+@pytest.mark.parametrize("listed", list(_LISTS))
+@pytest.mark.parametrize("layout", ["itemlayout", "focusedlayout"])
+def test_item_names_start_after_the_check_mark_and_the_icon(layout: str, listed: str) -> None:
+    """No name label reaches into the mark's box or the icon's box.
+
+    Args:
+        layout: The list's item layout element.
+        listed: The list.
+    """
+    element = _list_layout(listed, layout)
+    columns_end = max(_right(_rect(_check_mark(element))), _right(_row_icon(element)))
+
+    assert [n for n in _item_names(listed, element) if n.left < columns_end] == []
 
 
 # The manager's layout (Tier 2, 2026-11-19): the source panel on the left, the add button in the
@@ -3033,8 +3213,25 @@ def _unfilter(kind: int, line: bytes, previous: bytes) -> bytes:
     return bytes(out)
 
 
-def _drawn_colours(name: str) -> tuple[set[bytes], int]:
+def _pixel_rows(name: str) -> list[bytes]:
     """Decode an icon of the media folder.
+
+    Args:
+        name: The PNG file.
+
+    Returns:
+        Its rows of RGBA pixels, 4 bytes each.
+    """
+    rows = _png_rows(MEDIA / name)[2]
+    previous, pixels = bytes(len(rows[0]) - 1), []
+    for row in rows:
+        previous = _unfilter(row[0], row[1:], previous)
+        pixels.append(previous)
+    return pixels
+
+
+def _drawn_colours(name: str) -> tuple[set[bytes], int]:
+    """Give the colours an icon of the media folder is drawn in.
 
     Args:
         name: The PNG file.
@@ -3043,13 +3240,25 @@ def _drawn_colours(name: str) -> tuple[set[bytes], int]:
         The colours (RGB) of its pixels that are not fully transparent, and the alpha of its
         top-left pixel.
     """
-    rows = _png_rows(MEDIA / name)[2]
-    previous, pixels = bytes(len(rows[0]) - 1), []
-    for row in rows:
-        previous = _unfilter(row[0], row[1:], previous)
-        pixels.append(previous)
+    pixels = _pixel_rows(name)
     drawn = {row[i : i + 3] for row in pixels for i in range(0, len(row), 4) if row[i + 3]}
     return drawn, pixels[0][3]
+
+
+def _drawn_columns(name: str) -> tuple[int, int, int]:
+    """Give the columns of an icon of the media folder that its drawing spans.
+
+    Args:
+        name: The PNG file.
+
+    Returns:
+        The first column with a pixel that is not fully transparent, the column after the last
+        one, and the image's width.
+    """
+    pixels = _pixel_rows(name)
+    width = len(pixels[0]) // 4
+    drawn = [x for x in range(width) if any(row[4 * x + 3] for row in pixels)]
+    return drawn[0], drawn[-1] + 1, width
 
 
 # The icons the windows show (white, on the dark and on the accent colour), and the black one.
@@ -3060,12 +3269,13 @@ WHITE_ICONS = [
     "chevron_down.png",
     "chevron_forward.png",
     "poster_auto.png",
+    "row_check.png",
 ]
 ICONS = ["album_dark.png", *WHITE_ICONS]
 
 
 def test_media_folder_holds_only_the_icons_white_and_their_license() -> None:
-    """The skin's media folder ships the Ionicons icons, ``white.png`` and the file crediting them.
+    """The media folder ships the Ionicons icons, the add-on's own images and the file on them.
 
     The icons derived from another skin were dropped on 2026-11-17; none may come back unnoticed.
     """
@@ -3078,6 +3288,7 @@ def test_media_folder_holds_only_the_icons_white_and_their_license() -> None:
         "chevron_down.png",
         "chevron_forward.png",
         "poster_auto.png",
+        "row_check.png",
         "white.png",
     ]
 

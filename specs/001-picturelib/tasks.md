@@ -2368,6 +2368,10 @@ Path 범주를 더한다(시안 `docs/drafts/path.pdf`). Path 조건은 T260–T
 - [X] T287 [US1] 사진 소스에 속할 수 없는 항목("Add pictures..." 줄, 플러그인·애드온·UPnP 경로, 압축 파일)에서는 "PictureLib…"과
   Source 폴더용 재귀 슬라이드쇼를 숨긴다(2026-12-31 사용자 보고, PRD §7.3.2, spec FR-014, research R20 addendum). 테스트가
   먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R20 addendum).
+- [X] T288 [US3] 표준 앨범 관리자의 두 목록에서 선택한 행의 아이콘 앞에 체크 표시(`row_check.png`)를 보인다(2026-12-31 사용자
+  요청, PRD §7.11.2, research R14 addendum). 체크 자리를 만들려고 아이콘과 이름의 위치를 옮긴다. 테스트가 먼저다(tdd-agent).
+- [X] T289 [US3] 앨범 목록에서도 선택한 앨범 행의 아이콘 앞에 같은 체크 표시를 보인다(2026-12-31 사용자 요청, PRD §7.11.1,
+  research R14 addendum). 그룹 제목에는 없다. 테스트가 먼저다(tdd-agent).
 
 ---
 
