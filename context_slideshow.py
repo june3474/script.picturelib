@@ -1,7 +1,8 @@
 """Kodi entry point of the recursive slideshow context menu items (``kodi.context.item``).
 
 Only puts ``resources/lib`` on ``sys.path`` and hands over to ``picturelib.entry``, where all the
-logic lives (tasks T006).
+logic lives (tasks T006). Both items, "Recursive slideshow" and "Recursive slideshow(PictureLib)",
+run it and do the same: the ``args`` that tells them apart in ``addon.xml`` is not read.
 """
 
 import os

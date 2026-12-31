@@ -176,14 +176,16 @@ Never replace the database, WAL, or SHM files while Kodi is running.
 
 ### 2-4. Recursive slideshow
 
-PictureLib adds **Recursive slideshow(PictureLib)** to the context menu of folders in Kodi's Pictures window and of PictureLib albums. Turn off **Tools → Add recursive slideshow(PictureLib) context menu** in the settings to hide this item.
+PictureLib adds **Recursive slideshow(PictureLib)** to the context menu of folders in Kodi's Pictures window, and of every folder item in PictureLib's own lists: albums, album nodes such as **Albums by years**, folders, last folders, years, and cities. For PictureLib's own items it also appears in skin widgets, such as those on the home screen, but not in Kodi's Videos window. Turn off **Tools → Add recursive slideshow(PictureLib) context menu** in the settings to hide this item.
+
+Kodi has its own **Recursive slideshow** for folders in the Pictures window, but not for the top-level picture sources there, and not in skin widgets. In those places PictureLib adds an item of that name too. It starts PictureLib's slideshow, just like **Recursive slideshow(PictureLib)**, and it is there even when the setting above is off. If the setting is on, you see both items.
 
 Kodi's standard slideshow and PictureLib's slideshow differ as follows:
 
 | Item | Kodi standard slideshow | PictureLib slideshow |
 |---|---|---|
-| What it plays | Scans the current directory recursively itself, or plays a plugin album list as it is | The pictures under a folder registered in the PictureLib library, or the final result of an album |
-| Order | The order in which Kodi reads the directory | Natural path order for folders, member order for standard albums, each album's own sort order for system and smart albums |
+| What it plays | Scans the current directory recursively itself, or plays a plugin album list as it is | The pictures under a folder registered in the PictureLib library, the final result of an album, the pictures of a last folder, a year, or a city, or everything an album node lists |
+| Order | The order in which Kodi reads the directory | Natural path order for folders and last folders, member order for standard albums, each album's own sort order for system and smart albums, newest first for year and city folders, entry after entry for album nodes |
 | Duplicates | When Kodi scans a regular folder itself, it does not remove the duplicates that nested sources and albums can cause. For a PictureLib album, it uses the plugin list as already resolved | Sends Kodi a final list in which each file appears only once |
 | Inaccessible items | When Kodi scans a regular folder itself, it does not run PictureLib's final validity check. A PictureLib album list has already left out inaccessible items when it was looked up | Checks items before playback and leaves out any that are inaccessible. For a long network list, once 100 items have been verified, it adds some of the remaining items unchecked so that playback starts sooner |
 | Videos | If you turn off Kodi's **Settings → Media → Pictures → Show video files in listings** (default: on), videos are left out of folders. The setting does not affect a recursive slideshow of a plugin album list | Follows **Exclude videos from slideshow** (default: on) and tells you how many videos were left out |

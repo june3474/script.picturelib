@@ -1,10 +1,11 @@
 """The recursive slideshow treats restricted Sources as not there (T246, decision 2026-12-04).
 
-A folder or album slideshow never plays a file at or below a restricted root (a Source that does
-not allow sharing, or has a ``<lockmode>`` and is locked now), and never asks Kodi about one. A
-folder slideshow started inside a restricted Source ends like any empty list ("nothing to play"),
-not with the "not in a Picture Source" notice. The ``/internal/slideshow`` route reads the lock
-state again: a Source locked between building the list and Kodi reading it is skipped.
+A slideshow of any item never plays a file at or below a restricted root (a
+Source that does not allow sharing, or has a ``<lockmode>`` and is locked now), and never asks
+Kodi about one. A folder slideshow started inside a restricted Source ends like any empty list
+("nothing to play"), not with the "not in a Picture Source" notice. The ``/internal/slideshow``
+route reads the lock state again: a Source locked between building the list and Kodi reading it is
+skipped.
 
 Driven through ``entry.run_context_slideshow`` and ``lookup.router.route`` against the fake Kodi;
 records are written with ``library_builder``. Each test names the break it catches.
@@ -223,6 +224,119 @@ def test_album_slideshow_leaves_out_a_locked_smb_file(
     _start(kodi)
 
     assert _played(kodi) == [library.local_id]
+
+
+def test_year_slideshow_leaves_out_a_locked_source(
+    library_db: sqlite3.Connection, kodi: fakekodi.State, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Breaks if the year's list is built on a connection that does not hide locked Sources.
+
+    Both pictures are of 2021; the one in the locked SMB Source must not play.
+
+    Args:
+        library_db: A library connection.
+        kodi: The fake Kodi state.
+        monkeypatch: pytest's monkeypatch fixture.
+    """
+    library = _smb_and_local(library_db, kodi)
+    (open_id,) = add_records(
+        library_db,
+        record(f"{library.local}/n.jpg", str(library.local), taken_at=TAKEN_2021),
+    )
+    (library.local / "n.jpg").write_bytes(b"x")
+    item = xbmcgui.ListItem(path=f"{BASE}/v2/dates?year=2021")
+    item.setProperty("picturelib.kind", "year")
+    monkeypatch.setattr(sys, "listitem", item, raising=False)
+
+    _start(kodi)
+
+    assert _played(kodi) == [open_id]
+
+
+def test_city_slideshow_leaves_out_a_locked_source(
+    library_db: sqlite3.Connection, kodi: fakekodi.State, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Breaks if the city's list is built on a connection that does not hide locked Sources.
+
+    Both pictures are of one city; the one in the locked SMB Source must not play.
+
+    Args:
+        library_db: A library connection.
+        kodi: The fake Kodi state.
+        monkeypatch: pytest's monkeypatch fixture.
+    """
+    kodi.add_source({"s.jpg": b"x"}, kind="smb", name="Net", lockmode=True)
+    local = kodi.add_source({"l.jpg": b"x"}, name="Local")
+    smb_root, local_root = f"smb://{fakekodi.SMB_HOST}/Net", str(local.local_dir)
+    _, open_id = add_records(
+        library_db,
+        record(f"{smb_root}/s.jpg", smb_root, country="Japan", city="Tokyo"),
+        record(f"{local_root}/l.jpg", local_root, country="Japan", city="Tokyo"),
+    )
+    item = xbmcgui.ListItem(path=f"{BASE}/v2/places?country=Japan&city=Tokyo")
+    item.setProperty("picturelib.kind", "city")
+    monkeypatch.setattr(sys, "listitem", item, raising=False)
+
+    _start(kodi)
+
+    assert _played(kodi) == [open_id]
+
+
+@pytest.mark.parametrize("kind", ["folder", "node"])
+def test_folder_item_and_node_slideshows_leave_out_a_locked_source(
+    library_db: sqlite3.Connection,
+    kodi: fakekodi.State,
+    monkeypatch: pytest.MonkeyPatch,
+    asked: list[str],
+    kind: str,
+) -> None:
+    """A folder of the open Source, and Albums by years, play the open picture only.
+
+    Breaks if their lists are built on a connection that does not hide locked Sources, or Kodi is
+    asked about a file of one.
+
+    Args:
+        library_db: A library connection.
+        kodi: The fake Kodi state.
+        monkeypatch: pytest's monkeypatch fixture.
+        asked: The paths Kodi is asked about.
+        kind: The item's ``picturelib.kind``.
+    """
+    library = _smb_and_local(library_db, kodi)
+    paths = {
+        "folder": f"{BASE}/v2/folders?path={library.local}",
+        "node": f"{BASE}/v2/albums?id=system.albums-by-years",
+    }
+    item = xbmcgui.ListItem(path=paths[kind])
+    item.setProperty("picturelib.kind", kind)
+    item.setProperty("picturelib.public_id", "system.albums-by-years" if kind == "node" else "")
+    monkeypatch.setattr(sys, "listitem", item, raising=False)
+
+    _start(kodi)
+
+    assert _played(kodi) == [library.local_id]
+    assert [path for path in asked if path.startswith("smb://")] == []
+
+
+def test_folder_item_inside_a_locked_source_has_nothing_to_play(
+    library_db: sqlite3.Connection, kodi: fakekodi.State, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A folder item left over in a widget plays nothing once its Source is locked.
+
+    Args:
+        library_db: A library connection.
+        kodi: The fake Kodi state.
+        monkeypatch: pytest's monkeypatch fixture.
+    """
+    _smb_and_local(library_db, kodi)
+    folder = f"smb://{fakekodi.SMB_HOST}/Net/s"
+    item = xbmcgui.ListItem(path=f"{BASE}/v2/folders?path={folder}")
+    item.setProperty("picturelib.kind", "folder")
+    monkeypatch.setattr(sys, "listitem", item, raising=False)
+
+    _start(kodi)
+
+    assert (_notifications(kodi), kodi.builtins) == ([NOTHING_TO_PLAY], [])
 
 
 def test_path_in_album_slideshow_never_recurses_into_a_locked_source(

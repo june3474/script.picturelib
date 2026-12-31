@@ -742,11 +742,12 @@ def test_korean_excluded_paths_hint_is_the_users_text() -> None:
 @pytest.mark.parametrize(
     ("string_id", "english", "korean"),
     [
-        (30420, "Recursive slideshow(PictureLib)", "재귀 슬라이드쇼(PictureLib)"),
+        # 순환: the word of Kodi's own item (Kodi string 13318), user decision 2026-12-31
+        (30420, "Recursive slideshow(PictureLib)", "순환 슬라이드쇼(PictureLib)"),
         (
             30616,
             "Add recursive slideshow(PictureLib) context menu",
-            "재귀 슬라이드쇼(PictureLib) 컨텍스트 메뉴 추가",
+            "순환 슬라이드쇼(PictureLib) 컨텍스트 메뉴 추가",
         ),
         (30618, "  - Exclude videos from slideshow", "  - 슬라이드쇼에서 비디오 제외"),
     ],
@@ -791,8 +792,16 @@ def test_album_node_names_are_the_users_words(string_id: int, english: str) -> N
     assert _read_strings("en_gb")[string_id][0] == english
 
 
+def test_plain_slideshow_menu_item_is_named_as_kodis_own() -> None:
+    """The item for where Kodi adds none (#30423) has the texts of Kodi's string 13318."""
+    english = _read_strings("en_gb")[30423][0]
+    korean = _read_strings("ko_kr")[30423][1]
+
+    assert (english, korean) == ("Recursive slideshow", "순환 슬라이드쇼")
+
+
 def test_slideshow_menu_item_differs_from_kodis_own_recursive_slideshow() -> None:
-    """Kodi adds its own "Recursive slideshow" (string 13318) to every folder; ours must differ.
+    """The item that can stand beside Kodi's "Recursive slideshow" (string 13318) must differ.
 
     Kodi's Korean text for 13318 is "순환 슬라이드쇼".
     """

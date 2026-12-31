@@ -2351,6 +2351,23 @@ Path 범주를 더한다(시안 `docs/drafts/path.pdf`). Path 조건은 T260–T
 - [X] T281 [US2] 폴더만 있는 모든 외부 조회 목록(`/v1/`·`/v2/`)에 Kodi 정렬 방법 기본, 이름, 경로를 등록한다(2026-12-28 사용자
   요청, PRD §7.10, spec FR-066, 계약 external-lookup §1, research R12 addendum). 테스트가 먼저다(tdd-agent). 실기 확인 완료(quickstart
   Q30 ⑤, 사용자, 2026-12-28).
+- [X] T282 [US4] 스킨 위젯(홈 화면 등)의 앨범에 "재귀 슬라이드쇼(PictureLib)" 메뉴가 나오게 하고 Videos 창에서는 숨긴다(2026-12-31
+  사용자 보고와 결정, PRD §7.3.2, spec FR-048, research R11 addendum 3). 테스트가 먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R11 addendum 4).
+- [X] T283 [US4] Albums by years의 연도 폴더에서 재귀 슬라이드쇼를 시작한다: 메뉴 표시와 `playlist.build_year`(2026-12-31 사용자 요청,
+  PRD §7.12, spec FR-040, research R11 addendum 3). 테스트가 먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R11 addendum 4).
+- [X] T284 [US4] Albums by places의 도시 폴더에서도 재귀 슬라이드쇼를 시작한다: 메뉴 표시와 `playlist.build_city`(2026-12-31 사용자
+  요청, PRD §7.12, spec FR-040, FR-048, research R11 addendum 3). 설정 도움말 문자열은 그대로 둔다(사용자 결정). 테스트가
+  먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R11 addendum 4).
+- [X] T285 [US4] PictureLib 목록의 모든 폴더 항목(앨범 노드, 폴더, last 폴더 포함)에서 재귀 슬라이드쇼를 시작한다: 메뉴 표시와
+  `playlist.build_node`·`build_last_folder`, `build_folder`의 미디어 유형(2026-12-31 사용자 요청, PRD §7.3.2, §7.12, spec FR-040,
+  FR-048, research R11 addendum 3). 도시의 이름과 순서는 `album_nodes.cities`로 옮겨 외부 조회와 함께 쓴다. 테스트가
+  먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R11 addendum 4).
+- [X] T286 [US4] Kodi가 자체 "Recursive slideshow"를 넣지 않는 항목(위젯의 PictureLib 폴더 항목, 최상위 사진 소스)에 같은 이름의 항목(문자열
+  30423)을 하나 더 넣는다. 메뉴 표시 설정과 관계없이 나온다(2026-12-31 사용자 요청, PRD §7.3.2, §7.12, §7.14, spec FR-067, research R11
+  addendum 4). 테스트가 먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R11 addendum 4).
+- [X] T287 [US1] 사진 소스에 속할 수 없는 항목("Add pictures..." 줄, 플러그인·애드온·UPnP 경로, 압축 파일)에서는 "PictureLib…"과
+  Source 폴더용 재귀 슬라이드쇼를 숨긴다(2026-12-31 사용자 보고, PRD §7.3.2, spec FR-014, research R20 addendum). 테스트가
+  먼저다(tdd-agent). 실기 확인 완료(2026-12-31, research R20 addendum).
 
 ---
 

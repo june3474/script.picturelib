@@ -593,6 +593,71 @@ NFS, SFTP, WebDAV는 서버가 없어 미확인으로 둔다(사용자, 검증 �
   서비스는 재시작 없이 `onSettingsChanged`로 홈 창 속성을 갱신했다. 처음 "Tier 2 확인 필요"로 남겼던 Kodi 재시작 직후 속성이 비어 있는 짧은 구간의 숨김은
   따로 관찰하지 못했다(미확인).
 
+### R11 addendum 3 (2026-12-31, Tier 2 버그): 홈 화면 위젯과 PictureLib 폴더 항목의 슬라이드쇼 항목
+
+- **증상**: 홈 화면의 "Recently added albums" 위젯에 나온 사용자의 스마트 앨범 "연도별"의 컨텍스트 메뉴에 "Recursive slideshow(PictureLib)"가
+  없다.
+- **원인(Kodi 21.3-Omega 소스)**: 위젯의 컨텍스트 메뉴(`xbmc/guilib/listproviders/DirectoryProvider.cpp`의
+  `CDirectoryProvider::OnContextMenu` → `CONTEXTMENU::ShowFor`)도 애드온 항목을 넣는다. 그러나 `xbmc/ContextMenuItem.cpp`의
+  `CContextMenuItem::IsVisible`은 `visible` 식을 지금 활성인 창에 대해 계산하고, 위젯에서는 그 창이 홈이다. 식의
+  `Window.IsActive(pictures)`가 폴더와 앨범 두 갈래 모두의 앞에 있어서 앨범에서도 거짓이 되었다.
+- **결정(사용자, 2026-12-31)**: ① Videos 창에서는 PictureLib 항목에 메뉴를 숨긴다. ② 앨범만이 아니라 PictureLib 목록의 모든 폴더 항목(앨범
+  노드, 폴더, last 폴더, 연도 폴더, 도시 폴더)에 메뉴를 보인다. ③ 설정 도움말 문자열(30666)은 그대로 둔다.
+- **수정(T282–T285)**: `visible`은
+  `String.IsEqual(Window(Home).Property(PictureLib.Menu.Slideshow),true) + [[!String.IsEmpty(ListItem.Property(picturelib.kind)) +
+  !Window.IsActive(videos)] | [Window.IsActive(pictures) + ListItem.IsFolder + !ListItem.IsParentFolder +
+  String.IsEmpty(ListItem.Property(picturelib.kind))]]`.
+  - Source 폴더 갈래에는 `Window.IsActive(pictures)`가 필요하다. 없으면 비디오·음악 창의 모든 폴더에 항목이 나온다.
+  - PictureLib 갈래는 Videos 창(`videos`는 `xbmc/input/WindowTranslator.cpp`의 `WINDOW_VIDEO_NAV`)만 뺀다. `picturelib.kind`는 이
+    애드온의 폴더 항목만 가지므로(`lookup/items.folder_item`) 다른 목록과 사진 항목에는 나오지 않는다. 허용할 창을 나열하는 방법은 스킨이
+    자기 창(custom window)에도 위젯을 둘 수 있어 빠지는 창이 생기므로 쓰지 않았다.
+  - 메뉴 표시 설정은 두 갈래 모두에 걸린다.
+- **항목마다 재생하는 것**: `slideshow/launch.py`는 `picturelib.kind`가 있으면 앨범과 노드는 `picturelib.public_id`로, 나머지는 항목
+  경로(`/v1/`·`/v2/`)의 매개변수로 대상을 정한다. 항목 속성을 새로 만들면 외부 조회 계약이 바뀌므로 만들지 않았다. 유효성 검사·제한된 Source
+  숨김·비디오 제외는 모두 같다.
+  - `folder`는 Source 폴더처럼 모든 깊이를 경로순으로, `media`가 있으면 그 유형만. `lastfolder`, `year`, `city`는 항목을 열었을 때의 목록과
+    같은 `browse` 조회를 쓴다.
+  - `node`는 항목들의 목록을 순서대로 잇고 같은 파일은 처음 자리에 한 번만 둔다. 개수 제한이 있는 앨범은 접근 가능한 사진을 세야 하므로 그
+    앨범만 따로 검사하고, 전체 검사는 끝에 한 번 한다. 그 앨범의 사진이 이미 모두 목록에 있으면 더할 것이 없으므로 따로 검사하지 않는다(네트워크
+    폴더를 헛되이 읽지 않는다).
+  - `all`과 `system` 노드는 All pictures와 All videos로 시작하므로 뒤의 항목이 더하는 사진이 없다. 결과는 라이브러리 전체다.
+  - 도시의 표시 이름과 순서("도시, 국가" 포함)는 `album_nodes.cities`가 정하고 외부 조회와 슬라이드쇼가 함께 쓴다. `browse.cities`의 순서는
+    도시 이름만 본 것이라 목록의 순서와 다를 수 있다.
+- **실기 확인(2026-12-31)**: addendum 4의 "실기 확인"에 함께 적었다.
+
+### R11 addendum 4 (2026-12-31): Kodi 항목이 없는 곳에 넣는 "Recursive slideshow"
+
+- **요청(사용자)**: Kodi가 자체 "Recursive slideshow"를 넣지 않는 항목에는 "Recursive slideshow(PictureLib)"를 "Recursive slideshow"라는
+  이름으로 하나 더 넣는다. 이 항목은 설정 "Add recursive slideshow(PictureLib) context menu"가 꺼져 있어도 나온다. "(PictureLib)" 항목은
+  지금처럼 설정을 따른다.
+- **Kodi가 항목을 넣는 곳(Kodi 21.3-Omega 소스)**: `CGUIWindowPictures::GetContextButtons`는 Pictures 창에서만, 최상위 사진 소스
+  목록(`Container.FolderPath`가 비었거나 `sources://pictures/`)을 뺀 모든 폴더 항목에 자체 항목을 넣는다. 위젯의 메뉴에는 창의 기본 항목이 없다.
+- **결정**: 같은 스크립트를 부르는 항목을 `addon.xml`에 하나 더 두고 "(PictureLib)" 항목 앞(Kodi 항목이 있을 자리)에 놓는다. 이름은 문자열
+  30423(영어 "Recursive slideshow", 한국어는 Kodi의 13318과 같은 "순환 슬라이드쇼")이다. 숫자 `<label>`은 언제나 애드온 문자열로 읽히므로 Kodi의
+  13318을 직접 쓸 수 없다. `visible`은 다음 둘 중 하나다.
+  - PictureLib 폴더 항목(`picturelib.kind`)이고 Pictures 창도 Videos 창도 아님.
+  - Pictures 창의 최상위 목록에 있는 폴더 항목이고 `..`가 아니며 `picturelib.kind`가 없음. `ListItem.FolderPath`가 `addons://`, `plugin://`,
+    `upnp://`로 시작하거나 `add`(소스 추가 줄)이면 뺀다. 사진 소스가 아니어서 "사진 소스에 없음" 알림만 나오기 때문이다.
+- **`args`를 쓰는 이유**: addendum 2에서는 항목을 하나로 합칠 수 있어서 `args`로 구분하는 방법을 쓰지 않았다. 이번에는 이름과 표시 조건이 다른
+  항목이 둘 필요하고 스크립트는 같으므로, Kodi가 둘째를 버리지 않게 하려면 `args`가 달라야 한다. 스크립트는 이 값을 읽지 않는다. 시험
+  `test_no_two_context_items_share_kodis_identity`가 두 항목이 다시 같아지는 것을 막는다.
+- **결과**: 설정이 켜져 있으면 최상위 사진 소스와 위젯의 PictureLib 항목에 두 항목이 모두 나오고, 꺼져 있으면 "Recursive slideshow"만 나온다.
+  Pictures 창의 하위 폴더와 PictureLib 항목에는 Kodi 항목과 "(PictureLib)" 항목이 나온다. Pictures 창 밖의 Source 폴더에는 둘 다 나오지 않는다.
+- **남은 점**: "슬라이드쇼에서 비디오 제외" 설정은 메뉴 설정이 꺼지면 회색으로 비활성이 되지만, 저장된 값은 새 항목으로 시작한 슬라이드쇼에도
+  적용된다.
+- **"소스 추가" 줄(Kodi 21.3-Omega 소스)**: `xbmc/windows/GUIMediaWindow.cpp`는 최상위 목록에 경로 `add`인 폴더 항목("Add pictures...")을
+  넣는다(`SetPath("add")`, `m_bIsFolder = true`).
+- **실기 확인(2026-12-31, Claude, 개발 PC Kodi 21.3·Arctic Fuse 2): 통과.** 시험용 프로필과 스킨을 복사해 띄우고 JSON-RPC로 컨텍스트 메뉴의
+  글자를 읽고, 항목을 골라 슬라이드쇼 재생 목록의 개수를 셌다. 도시는 사본 DB에 만든 가짜 값이다.
+  - 설정 끔: 위젯의 앨범·연도·도시·노드 항목과 최상위 사진 소스에는 "Recursive slideshow"만, "Add pictures..." 줄에는 둘 다 없음, 소스의
+    하위 폴더와 Pictures 창의 PictureLib 앨범·노드·폴더에는 Kodi 항목 하나만, Videos 창의 앨범·노드에는 둘 다 없음.
+  - 설정 켬: 위젯 네 곳과 최상위 사진 소스에는 두 항목이, Pictures 창의 하위 폴더·앨범·노드·폴더·last 폴더에는 Kodi 항목과 "(PictureLib)"
+    항목이, "Add pictures..." 줄에는 "(PictureLib)"만(그 뒤 R20 addendum 2026-12-31에서 뺐다), Videos 창에는 둘 다 없음.
+  - 재생: 도시, 연도(비디오 제외), 표준 앨범, Path 조건 스마트 앨범, Albums by years·Albums by places 노드, 최상위 사진 소스, PictureLib
+    폴더와 last 폴더에서 슬라이드쇼가 열렸고 개수가 DB나 목록의 사진 수와 맞았다.
+  - 컨텍스트 항목의 이름은 Kodi를 시작할 때 읽히므로, 언어를 바꾸면 다시 시작해야 새 언어가 된다. 한국어에서는 새 항목이 "순환 슬라이드쇼",
+    기존 항목이 "재귀 슬라이드쇼(PictureLib)"로 보인다. (2026-12-31 사용자 결정으로 PictureLib의 한국어 문구는 모두 "순환 슬라이드쇼"로 바꿨다.)
+
 ## R12. 외부 목록 항목의 메타데이터와 갱신 신호
 
 - **Decision**: 사진 항목은 `ListItem.getPictureInfoTag()`(Kodi 20의 `InfoTagPicture`)로 해상도와 촬영 시각을 넣고,
@@ -2880,6 +2945,26 @@ Kodi는 새로 발견한 애드온을 사용자 비활성 상태(`DisabledReason
   `SORT_METHOD_UNSORTED`는 같은 `SortByNone`을 문자열 571("기본")로 넣는다.
 - **결정(사용자, 2026-12-28).** 폴더만 있는 모든 목록에 기본, 이름, 경로를 등록한다. 폴더 항목에는 크기와 날짜가 없어서 그 둘은
   뺀다. 폴더 항목의 경로는 `plugin://` 주소라서 앨범·연도 같은 목록에서 경로 정렬은 주소 순서다.
+
+### R20 addendum (2026-12-31): 사진 소스에 속할 수 없는 항목에서는 메뉴를 숨긴다 (tasks T287)
+
+- **증상(사용자, Kodi 21.3).** 사진 소스를 추가하는 "Add pictures..." 줄에 PictureLib 항목이 나왔다. "PictureLib…"을 고르면 "사진 소스에
+  없음" 알림만 뜨고 아무것도 하지 않는 항목이 많았다.
+- **원인.** `addon.xml`의 `visible`이 항목의 경로를 보지 않았다. `ui/context_library.py`와 `slideshow/launch.py`는 모든 Picture Source 루트
+  밖의 경로에는 알림만 낸다. "Add pictures..." 줄은 경로가 `add`인 폴더 항목이다(Kodi 21.3 `GUIMediaWindow.cpp`).
+- **결정.** `ListItem.FolderPath`가 `add`이거나 `plugin://`, `addons://`, `upnp://`, `zip://`, `rar://`, `archive://`로 시작하면 "PictureLib…"과
+  Source 폴더용 "(PictureLib)" 슬라이드쇼를 숨긴다. 앞의 세 스킴은 `library/sources.py`가 루트로 쓰지 않는 `_VIRTUAL_SCHEMES`이고, 시험이
+  둘이 어긋나지 않게 지킨다. 압축 파일은 Kodi가 zip·rar·archive 주소로 나열하므로 Source 안에 있어도 동일성 키가 루트 아래가 아니다.
+  항목의 경로만 보고 `Container.FolderPath`는 보지 않는다. PictureLib 목록의 사진 파일은 실제 경로라서 메뉴가 동작하기 때문이다.
+  "Recursive slideshow"에는 최상위 목록에 나올 수 있는 `upnp://`만 더했다.
+- **쓰지 않은 방법.** 서비스가 Source 루트를 홈 창 속성으로 내보내고 조건이 경로의 앞부분을 비교할 수도 있다. Source는 실행 중에 바뀌므로
+  속성을 따라 갱신해야 하고, 늦거나 잘못 맞추면 동작해야 할 항목이 사라진다.
+- **가릴 수 없는 경우.** infobool은 `sources.xml`을 읽지 못한다. 실제 경로지만 어느 Source에도 없는 항목(예: 지운 Source의 폴더를 가리키는
+  즐겨찾기)에는 항목이 나오고, 고르면 알림이 뜬다.
+- **실기 확인(2026-12-31, Claude, Kodi 21.3·Arctic Fuse 2, 복사한 시험 프로필): 통과.** "Add pictures..." 줄, Source 안의 zip과 그 안의 항목,
+  PictureLib 첫 화면의 항목에는 PictureLib 항목이 없고, PictureLib 앨범·노드에는 "PictureLib…"만 없다. 사진 소스, 하위 폴더, 사진 파일,
+  PictureLib 앨범 안의 사진 파일에는 "PictureLib…"이 나오고, 앨범 안 사진에서 고르니 선택 창이 열렸다. `upnp://`, `rar://`, `archive://`는
+  단위 시험으로만 확인했다.
 
 ## 미해결 항목
 

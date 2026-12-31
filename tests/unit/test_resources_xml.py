@@ -137,22 +137,26 @@ class _Item(NamedTuple):
         is_folder: ``ListItem.IsFolder``.
         is_parent: ``ListItem.IsParentFolder`` (the ``..`` item).
         extension: ``ListItem.FileExtension``: the extension without the dot, as listed.
+        path: ``ListItem.FolderPath``: the item's own path.
     """
 
     window: str
     is_folder: bool
     is_parent: bool
     extension: str
+    path: str = "/pics/x"
 
 
 _TOKEN = re.compile(r"\s*(\[|\]|\+|\||!|[A-Za-z]+(?:\.[A-Za-z]+)*(?:\((?:[^()]|\([^()]*\))*\))?)")
 _IS_EQUAL_EXTENSION = re.compile(r"String\.IsEqual\(ListItem\.FileExtension,([^,()]+)\)$")
+_FOLDER_PATH = re.compile(r"String\.(IsEqual|StartsWith)\(ListItem\.FolderPath,([^,()]+)\)$")
 
 
 def _infobool(atom: str, item: _Item) -> bool:
-    """Evaluate one infobool; only those research R20 confirmed are known.
+    """Evaluate one infobool; only those the "PictureLib..." item uses are known.
 
-    ``String.IsEqual`` lower-cases both sides (``CGUIInfoManager::GetMultiInfoBool``).
+    ``String.IsEqual`` and ``String.StartsWith`` lower-case both sides
+    (``CGUIInfoManager::GetMultiInfoBool``).
 
     Args:
         atom: The infobool, such as ``ListItem.IsFolder``.
@@ -162,7 +166,7 @@ def _infobool(atom: str, item: _Item) -> bool:
         Its value.
 
     Raises:
-        AssertionError: For an infobool this evaluator (and research R20) does not cover.
+        AssertionError: For an infobool this evaluator does not cover.
     """
     known = {
         "Window.IsActive(pictures)": item.window == "pictures",
@@ -171,9 +175,13 @@ def _infobool(atom: str, item: _Item) -> bool:
     }
     if atom in known:
         return known[atom]
+    path = _FOLDER_PATH.match(atom)
+    if path is not None:
+        own, text = item.path.lower(), path.group(2).lower()
+        return own == text if path.group(1) == "IsEqual" else own.startswith(text)
     equal = _IS_EQUAL_EXTENSION.match(atom)
     if equal is None:
-        raise AssertionError(f"infobool not covered by research R20: {atom}")
+        raise AssertionError(f"infobool not covered by this evaluator: {atom}")
     return item.extension.lower() == equal.group(1).lower()
 
 
@@ -344,6 +352,25 @@ def test_evaluator_binds_and_tighter_than_or() -> None:
 
     assert _evaluate(condition, _Item("videos", True, False, "")) is True
     assert _evaluate(f"!{condition}", _Item("pictures", True, True, "")) is True
+
+
+@pytest.mark.parametrize(
+    ("condition", "expected"),
+    [
+        ("String.IsEqual(ListItem.FolderPath,ZIP://a/)", True),
+        ("String.IsEqual(ListItem.FolderPath,zip://)", False),
+        ("String.StartsWith(ListItem.FolderPath,zip://)", True),
+        ("String.StartsWith(ListItem.FolderPath,a/)", False),
+    ],
+)
+def test_evaluator_reads_the_items_path(condition: str, expected: bool) -> None:
+    """The item's path compares as a whole or by its start, without case.
+
+    Args:
+        condition: A condition.
+        expected: The hand-checked result for the item ``Zip://a/``.
+    """
+    assert _evaluate(condition, _Item("pictures", True, False, "", "Zip://a/")) is expected
 
 
 def test_evaluator_reads_an_infobool_with_an_infolabel_inside() -> None:

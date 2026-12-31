@@ -138,7 +138,9 @@ def random_album_count() -> int:
 
 
 def menu_slideshow() -> bool:
-    """Return whether folders and albums get the recursive slideshow menu.
+    """Return whether folders get the "Recursive slideshow(PictureLib)" menu item.
+
+    The "Recursive slideshow" item, for where Kodi has none of its own, does not depend on it.
 
     Returns:
         The ``menu_slideshow`` setting.

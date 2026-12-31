@@ -1,8 +1,10 @@
 """Start a recursive slideshow from the context menu (tasks T108, PRD §7.12, research R13).
 
-- The target is the item the menu was opened on: an album of the plug-in list when its property
-  ``picturelib.kind`` is ``album`` (its ``picturelib.public_id`` names it), else a folder by its
-  path. A multipath Source item plays its parts that lie in a Picture Source, in the multipath's
+- The target is the item the menu was opened on. A folder item of the plug-in lists has the
+  property ``picturelib.kind``: ``album`` and ``node`` items are named by their
+  ``picturelib.public_id``, ``folder``, ``lastfolder``, ``year`` and ``city`` items by the
+  parameters of their path. An item without it is a Picture Source folder, named by its path.
+  A multipath Source item plays its parts that lie in a Picture Source, in the multipath's
   order (split as the library menu splits it, T195). A path in no Picture Source gets the library
   menu's notice and nothing else.
 - Old token files are purged first. If "Exclude videos in the slideshow" left clips out, a notice
@@ -22,17 +24,19 @@
 from __future__ import annotations
 
 import time
+import unicodedata
 from typing import Callable, Sequence
+from urllib.parse import parse_qsl, urlsplit
 
 from ..domain import paths
 from ..kodi import context, plugin, settings, ui, vfs
 from ..library import sources
-from ..storage import db, representative
+from ..storage import db, readmodels, representative
 from . import playlist
 from .playlist import Playlist
 
 SLIDESHOW_URL = "plugin://script.picturelib/internal/slideshow?token="
-_ALBUM = "album"
+_MEDIA_TYPES = frozenset(("image", "video"))
 _NOT_IN_SOURCE = 30111
 _VIDEOS_LEFT_OUT = 30421
 _NOTHING_TO_PLAY = 30422
@@ -77,6 +81,45 @@ def _folder_list(path: str, roots: Sequence[str], exclude_videos: bool) -> Playl
     )
 
 
+def _own_list(
+    conn: db.Connection, roots: Sequence[str], kind: str, path: str, exclude_videos: bool
+) -> Playlist:
+    """Build the list of a folder item of the plug-in lists.
+
+    What a ``folder``, ``lastfolder``, ``year`` or ``city`` item opens is read from its path
+    (``.../dates?year=2024``): a property of its own would change the external lookup contract.
+    Only this add-on sets ``picturelib.kind``, so the parameters are always there.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        kind: The item's ``picturelib.kind``.
+        path: The item's path, a lookup path of either version.
+        exclude_videos: Whether to leave out video clips.
+
+    Returns:
+        The list.
+    """
+    public_id = context.focused_property("picturelib.public_id")
+    query = dict(parse_qsl(urlsplit(path).query, keep_blank_values=True))
+    if kind == "album":
+        return playlist.build_album(conn, roots, public_id, exclude_videos)
+    if kind == "node":
+        mode = readmodels.location_mode(settings.location_enabled(), settings.location_geocode())
+        return playlist.build_node(conn, roots, public_id, mode, exclude_videos)
+    if kind == "year":
+        return playlist.build_year(conn, roots, int(query["year"]), exclude_videos)
+    if kind == "city":
+        return playlist.build_city(conn, roots, query["country"], query["city"], exclude_videos)
+    if kind == "lastfolder":
+        return playlist.build_last_folder(conn, roots, query["name"], exclude_videos)
+    # A folder: its key and media filter are read as the lookup reads them (``lookup.v1``).
+    key = unicodedata.normalize("NFC", query["path"])
+    media = query.get("media")
+    media_type = media if media in _MEDIA_TYPES else None
+    return playlist.build_folder(conn, roots, [key], exclude_videos, media_type)
+
+
 def _target_list(path: str) -> Playlist | None:
     """Build the list of the item the menu was opened on.
 
@@ -88,11 +131,9 @@ def _target_list(path: str) -> Playlist | None:
     """
     roots = [root.identity_root for root in sources.load_sources().roots]
     exclude_videos = settings.slideshow_exclude_videos()
-    if context.focused_property("picturelib.kind") == _ALBUM:
-        public_id = context.focused_property("picturelib.public_id")
-        return _with_library(
-            lambda conn: playlist.build_album(conn, roots, public_id, exclude_videos), roots
-        )
+    kind = context.focused_property("picturelib.kind")
+    if kind:
+        return _with_library(lambda conn: _own_list(conn, roots, kind, path, exclude_videos), roots)
     return _folder_list(path, roots, exclude_videos)
 
 

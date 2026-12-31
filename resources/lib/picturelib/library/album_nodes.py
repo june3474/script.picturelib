@@ -22,6 +22,8 @@ exported. Its definition is fixed here; its name comes from ``strings.po``.
 - :func:`counts` gives each shown node's entry count (albums, years or cities; never pictures)
   with three queries: the albums, the years, the cities (``storage.browse``), whatever the size
   of the library (no representative is picked, no row per picture is read).
+- :func:`cities` names and orders the cities of Albums by places, for the lookup's list and for
+  the node's slideshow, so both have one order.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from __future__ import annotations
 import random
 from typing import Collection, Mapping
 
+from ..domain import paths
 from ..kodi import settings, ui
 from ..storage import browse, db
 from ..storage.readmodels import AlbumRow, LocationMode
@@ -66,6 +69,9 @@ _PUBLIC_IDS: Mapping[str, str] = {
 _NODES_BY_ID: Mapping[str, str] = {value: node for node, value in _PUBLIC_IDS.items()}
 # The nodes among the system items, in their order.
 _SYSTEM_ITEMS = (RECENT, RANDOM, YEARS, PLACES)
+
+# The name of a city whose name another country's city shares.
+_CITY_OF_COUNTRY = 30257
 
 _RNG = random.Random()
 
@@ -174,6 +180,35 @@ def user_albums(conn: db.Connection, node: str, rng: random.Random | None = None
         (_RNG if rng is None else rng).shuffle(rows)
         del rows[settings.random_album_count() :]
     return rows
+
+
+def _city_label(city: browse.City) -> str:
+    """Give the name shown for a city: with its country if the name is ambiguous.
+
+    Args:
+        city: The city.
+
+    Returns:
+        The name.
+    """
+    if city.ambiguous:
+        return ui.tr(_CITY_OF_COUNTRY).format(city=city.city, country=city.country)
+    return city.city
+
+
+def cities(conn: db.Connection, roots: Collection[str]) -> list[tuple[str, browse.City]]:
+    """List the cities of Albums by places by the name shown, naturally.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+
+    Returns:
+        Each city's name shown and the city. Whether places are shown is the caller's to check.
+    """
+    listed = [(_city_label(city), city) for city in browse.cities(conn, roots)]
+    listed.sort(key=lambda entry: paths.name_sort_key(entry[0], entry[0]))
+    return listed
 
 
 def counts(conn: db.Connection, roots: Collection[str], mode: LocationMode) -> dict[str, int]:

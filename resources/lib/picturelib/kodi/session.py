@@ -12,8 +12,9 @@ Kodi runs each addon invocation in its own Python interpreter of the same proces
   progress dialog, ``browse`` as a Kodi notification with a ``/v1/`` list opened in a media window
   (never for a skin widget on Home).
 - ``PictureLib.Menu.Slideshow``: ``true`` or ``false``, the service's copy of the "Add recursive
-  slideshow(PictureLib) context menu" setting, which the ``visible`` conditions of both recursive
-  slideshow context menu items in ``addon.xml`` read (research R11).
+  slideshow(PictureLib) context menu" setting, which the ``visible`` condition of the "Recursive
+  slideshow(PictureLib)" context menu item in ``addon.xml`` reads (research R11). The item named
+  "Recursive slideshow" does not read it: it shows whatever the setting.
 """
 
 from __future__ import annotations

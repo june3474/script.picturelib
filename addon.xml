@@ -23,23 +23,53 @@
   </extension>
   <extension point="kodi.context.item">
     <menu id="kodi.core.main">
+      <!-- "Recursive slideshow": the same slideshow as the "(PictureLib)" item below, under the
+           name of Kodi's own item, only where Kodi adds none (user decision 2026-12-31). So it
+           comes first, where Kodi's would be, and does not depend on the menu setting.
+           Kodi adds its own item to every folder of the Pictures window except in the list of
+           picture sources (folder path empty or sources://pictures/). That leaves:
+           - PictureLib's own folder items (picturelib.kind) outside the Pictures window, such as
+             in a skin widget; not in the Videos window, as for the "(PictureLib)" item;
+           - a picture source in the list of picture sources. The rows there that are no picture
+             source (picture add-ons, plug-ins, UPnP servers, the "add" row for a new source) are
+             left out: their slideshow could only say that they are not in a picture source.
+           args: Kodi drops an item with the same menu, library and args as one already loaded
+           (ContextMenuManager ReloadAddonItems, CContextMenuItem::operator==), and both items
+           run one script. The value only tells them apart; the script does not read it. -->
+      <item library="context_slideshow.py" args="plain">
+        <label>30423</label>
+        <visible>[!String.IsEmpty(ListItem.Property(picturelib.kind)) + !Window.IsActive(pictures) + !Window.IsActive(videos)] | [Window.IsActive(pictures) + [String.IsEmpty(Container.FolderPath) | String.IsEqual(Container.FolderPath,sources://pictures/)] + ListItem.IsFolder + !ListItem.IsParentFolder + String.IsEmpty(ListItem.Property(picturelib.kind)) + !String.StartsWith(ListItem.FolderPath,addons://) + !String.StartsWith(ListItem.FolderPath,plugin://) + !String.StartsWith(ListItem.FolderPath,upnp://) + !String.IsEqual(ListItem.FolderPath,add)]</visible>
+      </item>
       <!-- "Recursive slideshow(PictureLib)". An infobool cannot read
            add-on settings, so the service copies the one menu setting to a Home window property
            that the item reads.
-           One item only: Kodi drops a second item with the same menu, library and args at load
-           time (ContextMenuManager ReloadAddonItems, CContextMenuItem::operator==).
-           It shows for a PictureLib album item and for a Picture Source folder: PictureLib's own
-           plug-in items carry picturelib.kind, a Source folder does not. -->
+           It shows for every folder item of PictureLib's own lists (album node, album, folder,
+           last folder, year, city) and for a Picture Source folder: only PictureLib's folder
+           items carry picturelib.kind.
+           Only the Source folder branch asks for the Pictures window: without that, every folder
+           of the video and music windows would offer the slideshow. The picturelib.kind branch
+           must not ask for it: Kodi evaluates a skin widget's menu against the active window,
+           which is Home or a window of the skin's own, and no other list sets picturelib.kind.
+           That branch only leaves out the Videos window (user decision 2026-12-31).
+           The Source folder branch leaves out the paths that can never be in a picture source, as
+           "PictureLib..." below does: the slideshow could only say so. The picturelib.kind branch
+           must not: PictureLib's own folder items have plugin:// paths. -->
       <item library="context_slideshow.py">
         <label>30420</label>
-        <visible>String.IsEqual(Window(Home).Property(PictureLib.Menu.Slideshow),true) + Window.IsActive(pictures) + [String.IsEqual(ListItem.Property(picturelib.kind),album) | [ListItem.IsFolder + !ListItem.IsParentFolder + String.IsEmpty(ListItem.Property(picturelib.kind))]]</visible>
+        <visible>String.IsEqual(Window(Home).Property(PictureLib.Menu.Slideshow),true) + [[!String.IsEmpty(ListItem.Property(picturelib.kind)) + !Window.IsActive(videos)] | [Window.IsActive(pictures) + ListItem.IsFolder + !ListItem.IsParentFolder + String.IsEmpty(ListItem.Property(picturelib.kind)) + !String.IsEqual(ListItem.FolderPath,add) + !String.StartsWith(ListItem.FolderPath,plugin://) + !String.StartsWith(ListItem.FolderPath,addons://) + !String.StartsWith(ListItem.FolderPath,upnp://) + !String.StartsWith(ListItem.FolderPath,zip://) + !String.StartsWith(ListItem.FolderPath,rar://) + !String.StartsWith(ListItem.FolderPath,archive://)]]</visible>
       </item>
       <!-- "PictureLib...": a folder or a picture file in the Pictures window, not "..".
            Kodi has no picture-file infobool, so the extensions the scan registers are listed;
-           String.IsEqual ignores case. -->
+           String.IsEqual ignores case.
+           Left out are the paths that can never be in a picture source, where the menu could only
+           say so: "add" (Kodi's "Add pictures..." row, GUIMediaWindow.cpp), the schemes that
+           library/sources.py never takes as a source (_VIRTUAL_SCHEMES), and Kodi's listings of
+           archive files (zip, rar, archive).
+           Only the item's own path is judged, not Container.FolderPath: PictureLib's plug-in
+           lists hold picture files under their real paths, and the menu works on those. -->
       <item library="context_library.py">
         <label>30107</label>
-        <visible>Window.IsActive(pictures) + !ListItem.IsParentFolder + [ListItem.IsFolder | String.IsEqual(ListItem.FileExtension,jpg) | String.IsEqual(ListItem.FileExtension,jpeg) | String.IsEqual(ListItem.FileExtension,png) | String.IsEqual(ListItem.FileExtension,gif) | String.IsEqual(ListItem.FileExtension,bmp) | String.IsEqual(ListItem.FileExtension,mov) | String.IsEqual(ListItem.FileExtension,mp4) | String.IsEqual(ListItem.FileExtension,mkv)]</visible>
+        <visible>Window.IsActive(pictures) + !ListItem.IsParentFolder + !String.IsEqual(ListItem.FolderPath,add) + !String.StartsWith(ListItem.FolderPath,plugin://) + !String.StartsWith(ListItem.FolderPath,addons://) + !String.StartsWith(ListItem.FolderPath,upnp://) + !String.StartsWith(ListItem.FolderPath,zip://) + !String.StartsWith(ListItem.FolderPath,rar://) + !String.StartsWith(ListItem.FolderPath,archive://) + [ListItem.IsFolder | String.IsEqual(ListItem.FileExtension,jpg) | String.IsEqual(ListItem.FileExtension,jpeg) | String.IsEqual(ListItem.FileExtension,png) | String.IsEqual(ListItem.FileExtension,gif) | String.IsEqual(ListItem.FileExtension,bmp) | String.IsEqual(ListItem.FileExtension,mov) | String.IsEqual(ListItem.FileExtension,mp4) | String.IsEqual(ListItem.FileExtension,mkv)]</visible>
       </item>
     </menu>
   </extension>

@@ -927,9 +927,10 @@ msgid "Scan Kodi's picture sources (including subfolders) and create the library
 msgstr "현재 Kodi의 사진 소스를 스캔(재귀)해서 라이브러리를 만드시겠습니까?[CR]지금 라이브러리를 만들지 않아도 나중에 개별 사진 소스별로 라이브러리를 만들거나 추가할 수 있습니다."
 
 #. Context menu item that plays the focused folder or album as a recursive slideshow
+#. Korean says "순환 슬라이드쇼", as Kodi's own "Recursive slideshow" (Kodi string 13318) does
 msgctxt "#30420"
 msgid "Recursive slideshow(PictureLib)"
-msgstr "재귀 슬라이드쇼(PictureLib)"
+msgstr "순환 슬라이드쇼(PictureLib)"
 
 #. Notice before a recursive slideshow starts; {count} is the number of video clips the setting "Exclude videos in the slideshow" left out
 msgctxt "#30421"
@@ -940,6 +941,12 @@ msgstr "슬라이드쇼에서 제외한 비디오 클립: {count}개"
 msgctxt "#30422"
 msgid "There is nothing to play in the slideshow."
 msgstr "슬라이드쇼로 재생할 사진이 없습니다."
+
+#. Context menu item that does the same as #30420, for items where Kodi adds no "Recursive
+#. slideshow" of its own; named as Kodi's own item (Kodi string 13318)
+msgctxt "#30423"
+msgid "Recursive slideshow"
+msgstr "순환 슬라이드쇼"
 
 #. Part of a result notification: files added (scan, automatic update); left out when 0
 msgctxt "#30430"
@@ -1226,7 +1233,7 @@ msgstr "표시할 항목 수"
 
 msgctxt "#30616"
 msgid "Add recursive slideshow(PictureLib) context menu"
-msgstr "재귀 슬라이드쇼(PictureLib) 컨텍스트 메뉴 추가"
+msgstr "순환 슬라이드쇼(PictureLib) 컨텍스트 메뉴 추가"
 
 #. Sub-option of #30616; the two spaces and `- ` mark it as a sub-option, keep them
 msgctxt "#30618"
@@ -1300,7 +1307,7 @@ msgstr "빈 앨범 자동 삭제와 앨범 관리 화면입니다."
 #. Help of the category #30602 "Tools"
 msgctxt "#30652"
 msgid "Settings for the recursive slideshow."
-msgstr "재귀 슬라이드쇼 설정입니다."
+msgstr "순환 슬라이드쇼 설정입니다."
 
 #. Help of the setting #30603 "Update library on startup"
 msgctxt "#30653"
@@ -1370,12 +1377,12 @@ msgstr "\"최근 추가된 사진\", \"무작위 사진\", \"최근 추가된 �
 #. Help of the setting #30616 "Add recursive slideshow(PictureLib) context menu"
 msgctxt "#30666"
 msgid "Add \"Recursive slideshow(PictureLib)\" to the context menu of picture folders and PictureLib albums."
-msgstr "사진 폴더와 PictureLib 앨범의 컨텍스트 메뉴에 \"재귀 슬라이드쇼(PictureLib)\"를 추가합니다."
+msgstr "사진 폴더와 PictureLib 앨범의 컨텍스트 메뉴에 \"순환 슬라이드쇼(PictureLib)\"를 추가합니다."
 
 #. Help of the setting #30618 "Exclude videos from slideshow"
 msgctxt "#30668"
 msgid "Do not play video clips in recursive slideshows."
-msgstr "재귀 슬라이드쇼에서 비디오 클립을 재생하지 않습니다."
+msgstr "순환 슬라이드쇼에서 비디오 클립을 재생하지 않습니다."
 
 #. Help of the setting #30625 "File (glob)"
 msgctxt "#30675"

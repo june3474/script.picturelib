@@ -98,7 +98,6 @@ _FOLDERS = 30128
 _LAST_FOLDERS = 30129
 _DATES = 30130
 _PLACES = 30131
-_CITY_OF_COUNTRY = 30257
 _NETWORK_LISTS = 30135
 _NETWORK_NOTICE = "browse"
 _UNREACHABLE = 30238
@@ -736,19 +735,17 @@ def _dates(request: _Request) -> list[Item]:
 # --- /v1/places ------------------------------------------------------------------------------
 
 
-def _city_group(request: _Request, city: browse.City) -> _Group:
-    """Build the folder item of a city: its name, with its country if the name is ambiguous.
+def _city_group(request: _Request, label: str, city: browse.City) -> _Group:
+    """Build the folder item of a city.
 
     Args:
         request: The request.
+        label: The name shown.
         city: The city.
 
     Returns:
         The folder item to be.
     """
-    label = city.city
-    if city.ambiguous:
-        label = ui.tr(_CITY_OF_COUNTRY).format(city=city.city, country=city.country)
     url = items.lookup_url("places", request.version, country=city.country, city=city.city)
     return _Group(label, url, city.picture_count, city.thumb_id)
 
@@ -762,8 +759,10 @@ def _cities(request: _Request) -> list[Item]:
     Returns:
         The city items.
     """
-    groups = [_city_group(request, city) for city in browse.cities(request.conn, request.roots)]
-    groups.sort(key=lambda group: paths.name_sort_key(group.label, group.label))
+    # ``album_nodes`` names and orders them, as the slideshow of Albums by places needs the same
+    # order.
+    cities = album_nodes.cities(request.conn, request.roots)
+    groups = [_city_group(request, label, city) for label, city in cities]
     return _group_items(request, groups, "city")
 
 

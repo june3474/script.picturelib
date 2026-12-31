@@ -2,13 +2,16 @@
 
 Kodi starts ``context_slideshow.py`` with the item the menu was opened on in ``sys.listitem``;
 the tests set it with ``monkeypatch``. An album item of the plug-in list carries the properties
-``picturelib.kind=album`` and ``picturelib.public_id``; any other item is a folder.
+``picturelib.kind=album`` and ``picturelib.public_id``, an album node ``node`` and its public ID;
+the other folder items (``folder``, ``lastfolder``, ``year``, ``city``) are named by their path.
+An item without ``picturelib.kind`` is a folder of a Picture Source.
 
 What is checked, through ``entry.run_context_slideshow`` and the real library, files and
 ``sources.xml`` of the fake Kodi:
 
 - the play list: a folder's registered pictures at any depth in natural path order, an album's
-  final list order, each file once, inaccessible files left out (PRD §7.9);
+  final list order, the pictures of a year or a city newest first, those of a node entry after
+  entry, each file once, inaccessible files left out (PRD §7.9);
 - "Exclude videos in the slideshow": on, video clips are left out and counted in a notice; off,
   they play;
 - an empty list shows a notice and starts nothing;
@@ -38,10 +41,14 @@ import xbmcgui
 from fakekodi import Source
 from picturelib import entry
 from picturelib.domain.albums import Folder, Member, MemberAlbum, Picture
-from picturelib.library import albums
+from picturelib.domain.smart import Condition
+from picturelib.library import album_nodes, albums, validity
 from picturelib.library.scan import scan
+from picturelib.lookup import items
 from picturelib.slideshow import playlist
 from picturelib.storage import db
+
+from integration.library_builder import add_records, record, smart_album, smart_query
 
 JpegBuilder = Callable[..., bytes]
 Mp4Builder = Callable[..., bytes]
@@ -94,6 +101,65 @@ def _focus_album(focus: Focus, public_id: str) -> None:
         picturelib_kind="album",
         picturelib_public_id=public_id,
     )
+
+
+def _focus_year(focus: Focus, year: str, version: str = "v2") -> None:
+    """Open the menu on a year folder of the plug-in list (Albums by years).
+
+    Args:
+        focus: Opens the menu on an item.
+        year: The year, four digits.
+        version: The version of the lookup path the list was asked with.
+    """
+    focus(f"plugin://script.picturelib/{version}/dates?year={year}", picturelib_kind="year")
+
+
+def _focus_city(focus: Focus, country: str, city: str, version: str = "v2") -> None:
+    """Open the menu on a city folder of the plug-in list (Albums by places).
+
+    Args:
+        focus: Opens the menu on an item.
+        country: The country.
+        city: The city.
+        version: The version of the lookup path the list was asked with.
+    """
+    # The real URL builder, so that the script reads the encoding the list writes.
+    path = items.lookup_url("places", version, country=country, city=city)
+    focus(path, picturelib_kind="city")
+
+
+def _focus_node(focus: Focus, node: str, version: str = "v2") -> None:
+    """Open the menu on an album node of the plug-in list.
+
+    Args:
+        focus: Opens the menu on an item.
+        node: The node, such as ``"years"``.
+        version: The version of the lookup path the list was asked with.
+    """
+    focus(
+        items.node_url(node, version),
+        picturelib_kind="node",
+        picturelib_public_id=album_nodes.public_id(node),
+    )
+
+
+def _registered(
+    conn: sqlite3.Connection, make_source: Callable[..., Source], files: dict[str, dict[str, str]]
+) -> Source:
+    """Create a local Source and register its files with given fields, without a scan.
+
+    Args:
+        conn: A library connection.
+        make_source: The Source builder.
+        files: The ``PictureRecord`` fields to set, by path below the Source.
+
+    Returns:
+        The Source.
+    """
+    source = make_source({name: b"x" for name in files})
+    root = str(source.local_dir)
+    add_records(conn, *(record(f"{root}/{name}", root, **files[name]) for name in files))
+    return source
 
 
 def _token_folder(kodi: fakekodi.State) -> Path:
@@ -486,6 +552,576 @@ def test_unknown_album_plays_nothing(kodi: fakekodi.State, focus: Focus) -> None
 
     assert _notifications(kodi) == [NOTHING_TO_PLAY]
     assert kodi.builtins == []
+
+
+# --- a year ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_year_plays_its_pictures_newest_first(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    jpeg_bytes: JpegBuilder,
+    focus: Focus,
+    version: str,
+) -> None:
+    """A year folder plays the year's own list, in its order, from either lookup version.
+
+    Breaks if the item's plug-in path is taken for a Source folder, if the pictures are sorted
+    by path, or if the last second of the year before or the first of the year after gets in.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        jpeg_bytes: The JPEG builder.
+        focus: Opens the menu on an item.
+        version: The version in the item's path.
+    """
+    taken = {
+        "a.jpg": "2024:01:01 00:00:00",
+        "before.jpg": "2023:12:31 23:59:59",
+        "next.jpg": "2025:01:01 00:00:00",
+        "x/b.jpg": "2024:12:31 23:59:59",
+        "사진.jpg": "2024:06:15 12:00:00",
+    }
+    source = make_source({name: jpeg_bytes(taken=text) for name, text in taken.items()})
+    scan([source.path])
+    _focus_year(focus, "2024", version)
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["x/b.jpg", "사진.jpg", "a.jpg"]
+    assert _notifications(kodi) == []
+
+
+def test_year_leaves_out_a_file_missing_on_disk(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    jpeg_bytes: JpegBuilder,
+    focus: Focus,
+) -> None:
+    """The final-stage validity check applies to a year too (PRD §7.9).
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        jpeg_bytes: The JPEG builder.
+        focus: Opens the menu on an item.
+    """
+    picture = jpeg_bytes(taken="2024:05:03 11:58:21")
+    source = make_source({"gone.jpg": picture, "here.jpg": picture})
+    scan([source.path])
+    (source.local_dir / "gone.jpg").unlink()
+    _focus_year(focus, "2024")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["here.jpg"]
+
+
+@pytest.mark.parametrize(
+    ("exclude", "played", "notices"),
+    [
+        (True, ["new.jpg", "old.jpg"], ["1 video clips left out of the slideshow"]),
+        (False, ["new.jpg", "clip.mp4", "old.jpg"], []),
+    ],
+    ids=["videos-excluded", "videos-played"],
+)
+def test_year_follows_the_exclude_videos_setting(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    jpeg_bytes: JpegBuilder,
+    mp4_bytes: Mp4Builder,
+    focus: Focus,
+    exclude: bool,
+    played: list[str],
+    notices: list[str],
+) -> None:
+    """A year's clip is left out and counted, or plays at its date (FR-041).
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        jpeg_bytes: The JPEG builder.
+        mp4_bytes: The MP4 builder.
+        focus: Opens the menu on an item.
+        exclude: The "Exclude videos in the slideshow" setting.
+        played: The files expected to play.
+        notices: The notifications expected.
+    """
+    tree = {
+        "clip.mp4": mp4_bytes(3_800_000_000),  # seconds since 1904: 2024-05-31
+        "new.jpg": jpeg_bytes(taken="2024:09:01 10:00:00"),
+        "old.jpg": jpeg_bytes(taken="2024:02:01 10:00:00"),
+    }
+    source = make_source(tree)
+    scan([source.path])
+    kodi.settings["slideshow_exclude_videos"] = exclude
+    _focus_year(focus, "2024")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == played
+    assert _notifications(kodi) == notices
+
+
+# --- a city ----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize(
+    ("country", "city"),
+    [("South Korea", "Seoul"), ("트리니다드 & 토바고", "포트 오브 스페인 & A+B=100%")],
+    ids=["ascii", "needs-encoding"],
+)
+def test_city_plays_its_pictures_newest_first(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    country: str,
+    city: str,
+    version: str,
+) -> None:
+    """A city folder plays the city's own list, in its order, from either lookup version.
+
+    Breaks if the item's plug-in path is taken for a Source folder, if the names are read still
+    encoded or cut at ``&``, if the pictures are sorted by path, or if a city of the same name in
+    another country, or another city of the country, gets in.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        country: The country.
+        city: The city.
+        version: The version in the item's path.
+    """
+    places = {
+        "a.jpg": ("2020-01-01 00:00:00", country, city),
+        "abroad.jpg": ("2022-01-01 00:00:00", "Elsewhere", city),
+        "other.jpg": ("2022-01-01 00:00:00", country, "Other"),
+        "x/b.jpg": ("2024-01-01 00:00:00", country, city),
+        "사진.jpg": ("2023-01-01 00:00:00", country, city),
+    }
+    source = make_source({name: b"x" for name in places})
+    root = str(source.local_dir)
+    add_records(
+        library_db,
+        *(
+            record(f"{root}/{name}", root, taken_at=taken, country=its_country, city=its_city)
+            for name, (taken, its_country, its_city) in places.items()
+        ),
+    )
+    _focus_city(focus, country, city, version)
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["x/b.jpg", "사진.jpg", "a.jpg"]
+    assert _notifications(kodi) == []
+
+
+@pytest.mark.parametrize(
+    ("exclude", "played", "notices"),
+    [
+        (True, ["new.jpg", "old.jpg"], ["1 video clips left out of the slideshow"]),
+        (False, ["new.jpg", "clip.mp4", "old.jpg"], []),
+    ],
+    ids=["videos-excluded", "videos-played"],
+)
+def test_city_leaves_out_a_missing_file_and_follows_the_exclude_videos_setting(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    exclude: bool,
+    played: list[str],
+    notices: list[str],
+) -> None:
+    """The final-stage check and the video setting apply to a city too (PRD §7.9, FR-041).
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        exclude: The "Exclude videos in the slideshow" setting.
+        played: The files expected to play.
+        notices: The notifications expected.
+    """
+    taken = {
+        "clip.mp4": "2022-01-01 00:00:00",
+        "gone.jpg": "2024-01-01 00:00:00",
+        "new.jpg": "2023-01-01 00:00:00",
+        "old.jpg": "2021-01-01 00:00:00",
+    }
+    source = make_source({name: b"x" for name in taken if name != "gone.jpg"})
+    root = str(source.local_dir)
+    add_records(
+        library_db,
+        *(
+            record(f"{root}/{name}", root, taken_at=at, country="Japan", city="Tokyo")
+            for name, at in taken.items()
+        ),
+    )
+    kodi.settings["slideshow_exclude_videos"] = exclude
+    _focus_city(focus, "Japan", "Tokyo")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == played
+    assert _notifications(kodi) == notices
+
+
+# --- a folder or last folder of the plug-in list ----------------------------------------------
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+@pytest.mark.parametrize(
+    ("media", "played"),
+    [
+        ({}, ["사진 & 1/2.mp4", "사진 & 1/10.jpg", "사진 & 1/sub/a.jpg"]),
+        ({"media": "image"}, ["사진 & 1/10.jpg", "사진 & 1/sub/a.jpg"]),
+        ({"media": "video"}, ["사진 & 1/2.mp4"]),
+        ({"media": "music"}, ["사진 & 1/2.mp4", "사진 & 1/10.jpg", "사진 & 1/sub/a.jpg"]),
+    ],
+    ids=["all", "images", "videos", "unknown-media"],
+)
+def test_picturelib_folder_plays_every_depth_of_the_type_its_list_shows(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    media: dict[str, str],
+    played: list[str],
+    version: str,
+) -> None:
+    """A folder item plays its pictures at any depth in natural path order, as a Source folder.
+
+    Breaks if the plug-in path is taken for a Source path, if the folder is read still encoded or
+    cut at ``&``, if subfolders are left out, or if ``media`` (the filter the opened list has) is
+    ignored; an unknown ``media`` filters nothing, as in the list.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        media: The path's media filter, if any.
+        played: The files expected to play.
+        version: The version in the item's path.
+    """
+    names = ["사진 & 1/10.jpg", "사진 & 1/2.mp4", "사진 & 1/sub/a.jpg", "사진 & 10/b.jpg", "c.jpg"]
+    source = _registered(library_db, make_source, {name: {} for name in names})
+    kodi.settings["slideshow_exclude_videos"] = False
+    folder = f"{source.local_dir}/사진 & 1"
+    focus(
+        items.lookup_url("folders", version, path=folder, **media),
+        picturelib_kind="folder",
+        picturelib_folder_path=folder,
+    )
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == played
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_last_folder_plays_the_folders_of_its_name(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    version: str,
+) -> None:
+    """A last-folder item plays the list it opens: the pictures directly in folders of the name.
+
+    Breaks if a subfolder of such a folder, or a folder of another name, gets in.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        version: The version in the item's path.
+    """
+    names = ["y/여행 1/10.jpg", "y/여행 1/2.jpg", "x/여행 1/b.jpg", "x/여행 1/in/c.jpg", "x/d.jpg"]
+    source = _registered(library_db, make_source, {name: {} for name in names})
+    path = items.lookup_url("lastfolders", version, name="여행 1")
+    focus(path, picturelib_kind="lastfolder")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == [
+        "x/여행 1/b.jpg",
+        "y/여행 1/2.jpg",
+        "y/여행 1/10.jpg",
+    ]
+
+
+# --- an album node ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_years_node_plays_the_years_newest_first(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    version: str,
+) -> None:
+    """Albums by years plays every year, each newest first, in the order the node lists them.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        version: The version in the item's path.
+    """
+    files = {
+        "a.jpg": {"taken_at": "2022-02-01 00:00:00"},
+        "b.jpg": {"taken_at": "2023-01-01 00:00:00"},
+        "c.jpg": {"taken_at": "2022-03-01 00:00:00"},
+        "d.jpg": {"taken_at": "2023-05-01 00:00:00"},
+    }
+    source = _registered(library_db, make_source, files)
+    _focus_node(focus, "years", version)
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["d.jpg", "b.jpg", "c.jpg", "a.jpg"]
+
+
+def _cities(conn: sqlite3.Connection, make_source: Callable[..., Source]) -> Source:
+    """Register pictures of four cities, two of the same name, and one without a city.
+
+    Args:
+        conn: A library connection.
+        make_source: The Source builder.
+
+    Returns:
+        The Source.
+    """
+    old, new = "2020-01-01 00:00:00", "2024-01-01 00:00:00"
+    files = {
+        "1.jpg": {"taken_at": old, "country": "United States", "city": "Paris"},
+        "2.jpg": {"taken_at": old, "country": "France", "city": "Paris"},
+        "3.jpg": {"taken_at": new, "country": "France", "city": "Paris"},
+        "4.jpg": {"taken_at": old, "country": "France", "city": "Paris Plage"},
+        "5.jpg": {"taken_at": new, "country": "South Korea", "city": "Busan"},
+        "6.jpg": {"taken_at": new},
+    }
+    return _registered(conn, make_source, files)
+
+
+def test_places_node_plays_the_cities_in_the_order_of_their_names(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+) -> None:
+    """Albums by places plays city after city as listed, each newest first.
+
+    The list names two cities "Paris, France" and "Paris, United States" and sorts by those
+    names, so "Paris Plage" comes first (a space sorts before a comma). Breaks if the cities
+    play in the order of their bare names instead.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+    """
+    source = _cities(library_db, make_source)
+    kodi.settings.update(location_enabled=True, location_geocode=True)
+    _focus_node(focus, "places")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["5.jpg", "4.jpg", "3.jpg", "2.jpg", "1.jpg"]
+
+
+def test_places_node_plays_nothing_while_places_are_hidden(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+) -> None:
+    """A node item left over in a widget gives no place away once the settings hide places.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+    """
+    _cities(library_db, make_source)
+    kodi.settings.update(location_enabled=True, location_geocode=False)
+    _focus_node(focus, "places")
+
+    _start(kodi)
+
+    assert (_notifications(kodi), kodi.builtins) == ([NOTHING_TO_PLAY], [])
+
+
+def test_user_node_plays_its_albums_by_name_with_each_file_once(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+) -> None:
+    """User albums play in list order; a file of two albums plays in the first one only.
+
+    ``A 2`` is a path ``in`` album of images: it plays recursively, its clip left out, as its own
+    slideshow does. ``a 10`` repeats one of its files.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+    """
+    names = ["f/c.mp4", "f/sub/y.jpg", "f/x.jpg", "v.jpg", "z.jpg", "unused.jpg"]
+    source = _registered(library_db, make_source, {name: {} for name in names})
+    kodi.settings["slideshow_exclude_videos"] = False
+    z, x = _picture(library_db, source, "z.jpg"), _picture(library_db, source, "f/x.jpg")
+    _album(library_db, "a 10", z, x, _picture(library_db, source, "v.jpg"))
+    inside = {
+        "path": [Condition("items", "in", f"{source.local_dir}/f")],
+        "media": [Condition("media_type", "is", "image")],
+    }
+    smart_album(library_db, "A 2", smart_query(inside))
+    _focus_node(focus, "user")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["f/sub/y.jpg", "f/x.jpg", "z.jpg", "v.jpg"]
+
+
+def test_node_applies_an_albums_limit_to_its_accessible_pictures(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+) -> None:
+    """In a node an album gives what its own slideshow would; clips are counted once at the end.
+
+    ``a`` has limit 2 and a missing first file: its list is ``2.mp4``, ``3.jpg``, and ``4.jpg``
+    is beyond the limit. ``b`` holds ``5.jpg`` and the clip again. Breaks if the limit counts the
+    missing file, is ignored, or is applied after the clips are left out.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+    """
+    names = ["1.jpg", "2.mp4", "3.jpg", "4.jpg", "5.jpg"]
+    source = _registered(library_db, make_source, {name: {} for name in names})
+    (source.local_dir / "1.jpg").unlink()
+    kodi.settings["slideshow_exclude_videos"] = True
+    smart_album(library_db, "a", smart_query(limit=2))
+    clip = _picture(library_db, source, "2.mp4")
+    _album(library_db, "b", _picture(library_db, source, "5.jpg"), clip)
+    _focus_node(focus, "user")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["3.jpg", "5.jpg"]
+    assert _notifications(kodi) == ["1 video clips left out of the slideshow"]
+
+
+def test_recent_node_plays_the_newest_albums_up_to_its_count(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+) -> None:
+    """Recently added albums plays the albums it lists: newest first, at most the setting.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+    """
+    source = _registered(library_db, make_source, {f"{n}.jpg": {} for n in (1, 2, 3)})
+    for day, name in ((2, "1.jpg"), (1, "2.jpg"), (3, "3.jpg")):
+        public_id = _album(library_db, name, _picture(library_db, source, name))
+        library_db.execute(
+            "UPDATE album SET created_at = ? WHERE public_id = ?",
+            (f"2024-01-0{day} 00:00:00", public_id),
+        )
+    library_db.commit()
+    kodi.settings["recent_album_count"] = 2
+    _focus_node(focus, "recent")
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["3.jpg", "1.jpg"]
+
+
+@pytest.mark.parametrize("node", ["system", "all"])
+def test_system_and_all_nodes_play_the_whole_library_once(
+    kodi: fakekodi.State,
+    library_db: sqlite3.Connection,
+    make_source: Callable[..., Source],
+    focus: Focus,
+    monkeypatch: pytest.MonkeyPatch,
+    node: str,
+) -> None:
+    """All pictures (newest first) and All videos lead both lists, so the rest adds nothing.
+
+    The limited album of the library adds nothing either, so it must not run a validity check of
+    its own, which would list network folders before the slideshow starts.
+
+    Args:
+        kodi: The fake Kodi state.
+        library_db: A library connection.
+        make_source: The Source builder.
+        focus: Opens the menu on an item.
+        monkeypatch: pytest's monkeypatch fixture.
+        node: The node.
+    """
+    files = {
+        "a.jpg": {"taken_at": "2020-01-01 00:00:00"},
+        "b.jpg": {"taken_at": "2024-01-01 00:00:00"},
+        "c.mp4": {"taken_at": "2025-01-01 00:00:00"},
+    }
+    source = _registered(library_db, make_source, files)
+    kodi.settings["slideshow_exclude_videos"] = False
+    smart_album(library_db, "limited", smart_query(limit=1))
+    capped_checks: list[object] = []
+
+    def capped_check(rows: object, limit: int, offset: int) -> list[object]:
+        """Note a check of a limited list.
+
+        Args:
+            rows: The rows to check.
+            limit: The limit.
+            offset: The offset.
+
+        Returns:
+            No row.
+        """
+        capped_checks.append(rows)
+        return []
+
+    monkeypatch.setattr(validity, "filter_accessible", capped_check)
+    _focus_node(focus, node)
+
+    _start(kodi)
+
+    assert _played(kodi, library_db, source) == ["b.jpg", "a.jpg", "c.mp4"]
+    assert capped_checks == []
 
 
 # --- the final-stage validity check (PRD §7.9) ------------------------------------------------
@@ -1052,7 +1688,7 @@ def test_item_without_the_album_kind_is_a_folder(
     jpeg_bytes: JpegBuilder,
     focus: Focus,
 ) -> None:
-    """A public ID alone does not make an album: only ``picturelib.kind=album`` does.
+    """A public ID alone does not make an album: ``picturelib.kind`` does.
 
     Breaks if the album is chosen by the public ID property alone.
 
@@ -1065,11 +1701,7 @@ def test_item_without_the_album_kind_is_a_folder(
     """
     source = make_source({"trip/a.jpg": jpeg_bytes(), "b.jpg": jpeg_bytes()})
     scan([source.path])
-    focus(
-        f"{source.path}trip/",
-        picturelib_kind="folder",
-        picturelib_public_id="system.all-pictures",
-    )
+    focus(f"{source.path}trip/", picturelib_public_id="system.all-pictures")
 
     _start(kodi)
 

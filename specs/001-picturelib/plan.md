@@ -112,7 +112,7 @@ addon.xml                     # 확장점: xbmc.python.script, xbmc.python.plugi
 default.py                    # 스크립트·플러그인 진입점(sys.argv로 분기)
 service.py                    # 시작 시 자동 업데이트, 세션 ID, 메뉴 표시 속성
 context_library.py            # "PictureLib…" 컨텍스트 메뉴
-context_slideshow.py          # "재귀 슬라이드쇼" 컨텍스트 메뉴
+context_slideshow.py          # "순환 슬라이드쇼" 컨텍스트 메뉴
 resources/
 ├── settings.xml
 ├── language/resource.language.{en_gb,ko_kr}/strings.po

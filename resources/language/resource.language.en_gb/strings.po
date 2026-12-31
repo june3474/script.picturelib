@@ -927,6 +927,7 @@ msgid "Scan Kodi's picture sources (including subfolders) and create the library
 msgstr ""
 
 #. Context menu item that plays the focused folder or album as a recursive slideshow
+#. Korean says "순환 슬라이드쇼", as Kodi's own "Recursive slideshow" (Kodi string 13318) does
 msgctxt "#30420"
 msgid "Recursive slideshow(PictureLib)"
 msgstr ""
@@ -939,6 +940,12 @@ msgstr ""
 #. Notice instead of a recursive slideshow whose list is empty
 msgctxt "#30422"
 msgid "There is nothing to play in the slideshow."
+msgstr ""
+
+#. Context menu item that does the same as #30420, for items where Kodi adds no "Recursive
+#. slideshow" of its own; named as Kodi's own item (Kodi string 13318)
+msgctxt "#30423"
+msgid "Recursive slideshow"
 msgstr ""
 
 #. Part of a result notification: files added (scan, automatic update); left out when 0

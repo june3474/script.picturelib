@@ -6,8 +6,12 @@
   (``library.albums.resolve``: standard albums in member order, system and smart albums in their
   own), except that a ``path in`` smart album lists its folder's pictures at any depth, all
   together in the album's sort order, and applies its media type
-  (``library.albums.path_in_recursive``). Both read one record per file, its representative of
-  the current Sources (PRD §7.2), and play each file once.
+  (``library.albums.path_in_recursive``). :func:`build_year` lists a year's pictures as the
+  lookup path ``dates?year=`` does, :func:`build_city` a city's as ``places?country=&city=``
+  does, both newest first, :func:`build_last_folder` a last folder's as ``lastfolders?name=``
+  does. :func:`build_node` plays the entries an album node lists, one after another. All read
+  one record per file, its representative of the current Sources (PRD §7.2), and play each file
+  once.
 - The final-stage validity check (PRD §7.9) applies to the whole list: inaccessible files are left
   out. A smart album's ``limit`` then keeps its first accessible pictures (smart-album-query §5).
   Then, with "Exclude videos in the slideshow" on, video clips are left out and counted; only
@@ -41,13 +45,13 @@ import json
 import os
 import re
 import uuid
-from typing import Collection, Iterable, NamedTuple, Sequence
+from typing import Collection, Iterable, Iterator, NamedTuple, Sequence
 
 from ..domain import paths
 from ..kodi import log, vfs
-from ..library import albums, validity
+from ..library import album_nodes, albums, validity
 from ..storage import browse, db, readmodels, representative, smart
-from ..storage.readmodels import LocationMode, PictureRow
+from ..storage.readmodels import AlbumRow, LocationMode, PictureRow
 
 TOKEN_FOLDER = "special://profile/addon_data/script.picturelib/slideshow/"
 TOKEN_AGE_LIMIT = 24 * 60 * 60
@@ -162,7 +166,11 @@ def _uncapped(rows: Sequence[PictureRow], exclude_videos: bool) -> Playlist:
 
 
 def build_folder(
-    conn: db.Connection, roots: Collection[str], folder_keys: Sequence[str], exclude_videos: bool
+    conn: db.Connection,
+    roots: Collection[str],
+    folder_keys: Sequence[str],
+    exclude_videos: bool,
+    media_type: str | None = None,
 ) -> Playlist:
     """Build the list of the registered pictures below folders, at any depth.
 
@@ -171,6 +179,7 @@ def build_folder(
         roots: The identity keys of the current Source roots.
         folder_keys: The folders' identity keys; several for the parts of a multipath Source.
         exclude_videos: Whether to leave out video clips.
+        media_type: The only type to play, ``image`` or ``video``; ``None`` plays both.
 
     Returns:
         Each folder's pictures in natural path order, the folders in the given order; a file
@@ -180,8 +189,30 @@ def build_folder(
     ids: list[int] = []
     for key in folder_keys:
         if not representative.folder_hidden(conn, key):
-            ids += browse.pictures_in(conn, roots, key, direct_only=False)
+            ids += browse.pictures_in(conn, roots, key, direct_only=False, media_type=media_type)
     return _final(conn, ids, exclude_videos)
+
+
+def _album_list(
+    conn: db.Connection, roots: Collection[str], album: AlbumRow
+) -> tuple[list[int], int | None]:
+    """Give the list an album's slideshow plays, before the validity check.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        album: The album.
+
+    Returns:
+        The picture IDs in the album's order, and the limit on its accessible pictures.
+    """
+    if album.type == "smart":
+        query = smart.load_smart(conn, album.id)
+        # ``resolve`` gives an ``in`` album's direct pictures only; a recursive slideshow also
+        # plays those of its subfolders, sorted together with them.
+        if query is not None and albums.path_in(query) is not None:
+            return albums.path_in_recursive(conn, roots, query), None
+    return albums.resolve(conn, roots, album), albums.result_limit(conn, album)
 
 
 def build_album(
@@ -201,14 +232,158 @@ def build_album(
     album = albums.find_album(conn, public_id)
     if album is None:
         return Playlist([], 0)
-    if album.type == "smart":
-        query = smart.load_smart(conn, album.id)
-        # ``resolve`` gives an ``in`` album's direct pictures only; a recursive slideshow also
-        # plays those of its subfolders, sorted together with them.
-        if query is not None and albums.path_in(query) is not None:
-            return _final(conn, albums.path_in_recursive(conn, roots, query), exclude_videos)
-    ids = albums.resolve(conn, roots, album)
-    return _final(conn, ids, exclude_videos, albums.result_limit(conn, album))
+    ids, cap = _album_list(conn, roots, album)
+    return _final(conn, ids, exclude_videos, cap)
+
+
+def _node_albums(conn: db.Connection, node: str) -> list[AlbumRow]:
+    """List the albums a node shows itself, not those of the nodes among its entries.
+
+    Args:
+        conn: A library connection.
+        node: The node: one that lists albums.
+
+    Returns:
+        The albums, in list order.
+    """
+    if node in (album_nodes.ALL, album_nodes.SYSTEM):
+        return [row for row in albums.listed_rows(conn) if row.type == "system"]
+    return album_nodes.user_albums(conn, node)
+
+
+def _inner_nodes(node: str, mode: LocationMode) -> list[str]:
+    """List the nodes whose entries follow the albums of a node.
+
+    The order is that of the lookup's lists (``lookup.v1``): the system albums, the nodes among
+    the system items, then for All albums the user albums.
+
+    Args:
+        node: The node: one that lists albums.
+        mode: The location mode of the current settings.
+
+    Returns:
+        The nodes; none for a node of user albums.
+    """
+    if node == album_nodes.ALL:
+        return [*album_nodes.system_nodes(mode), album_nodes.USER]
+    return album_nodes.system_nodes(mode) if node == album_nodes.SYSTEM else []
+
+
+def _entries(
+    conn: db.Connection, roots: Collection[str], node: str, mode: LocationMode
+) -> Iterator[tuple[list[int], int | None]]:
+    """Give the list of every entry of a node, before the validity check.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        node: The node.
+        mode: The location mode of the current settings.
+
+    Yields:
+        Each entry's picture IDs in its own order, and the limit on its accessible pictures.
+    """
+    if node == album_nodes.YEARS:
+        for year in browse.years(conn, roots):
+            yield browse.pictures_in_year(conn, roots, year.year), None
+    elif node == album_nodes.PLACES:
+        # The list is empty while places are hidden; a widget may still show the node's item.
+        if mode == LocationMode.PLACES:
+            for _, city in album_nodes.cities(conn, roots):
+                yield browse.pictures_in_city(conn, roots, city.country, city.city), None
+    else:
+        for album in _node_albums(conn, node):
+            yield _album_list(conn, roots, album)
+        for inner in _inner_nodes(node, mode):
+            yield from _entries(conn, roots, inner, mode)
+
+
+def build_node(
+    conn: db.Connection,
+    roots: Collection[str],
+    public_id: str,
+    mode: LocationMode,
+    exclude_videos: bool,
+) -> Playlist:
+    """Build the list of an album node: the pictures of its entries, entry after entry.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        public_id: The node's public ID; an unknown one gives an empty list.
+        mode: The location mode of the current settings.
+        exclude_videos: Whether to leave out video clips.
+
+    Returns:
+        The entries' pictures in list order, a file of several entries at its first place.
+    """
+    node = album_nodes.node_of(public_id)
+    if node is None:
+        return Playlist([], 0)
+    ids: dict[int, None] = {}  # an ordered set: a repeated ID keeps its first place
+    for found, cap in _entries(conn, roots, node, mode):
+        # A limit counts accessible pictures, so a limited album needs a check of its own; the
+        # clips stay in for the final check to count. An album whose pictures are all in already
+        # adds nothing, so it is not checked: that would list network folders for no gain.
+        if cap is not None and not ids.keys() >= set(found):
+            found = _final(conn, found, exclude_videos=False, cap=cap).ids
+        ids.update(dict.fromkeys(found))
+    return _final(conn, list(ids), exclude_videos)
+
+
+def build_last_folder(
+    conn: db.Connection, roots: Collection[str], name: str, exclude_videos: bool
+) -> Playlist:
+    """Build the list of the pictures directly in the folders of a name.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        name: The last folder name.
+        exclude_videos: Whether to leave out video clips.
+
+    Returns:
+        The pictures in natural path order.
+    """
+    # The query the last folder's plug-in list uses, so the slideshow plays what the list shows.
+    return _final(conn, browse.pictures_in_last_folder(conn, roots, name), exclude_videos)
+
+
+def build_year(
+    conn: db.Connection, roots: Collection[str], year: int, exclude_videos: bool
+) -> Playlist:
+    """Build the list of the pictures of a year.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        year: The year.
+        exclude_videos: Whether to leave out video clips.
+
+    Returns:
+        The year's pictures by representative date, newest first.
+    """
+    # The query the year's plug-in list uses, so the slideshow plays the order the list shows.
+    return _final(conn, browse.pictures_in_year(conn, roots, year), exclude_videos)
+
+
+def build_city(
+    conn: db.Connection, roots: Collection[str], country: str, city: str, exclude_videos: bool
+) -> Playlist:
+    """Build the list of the pictures of a city.
+
+    Args:
+        conn: A library connection.
+        roots: The identity keys of the current Source roots.
+        country: The city's country; cities of the same name in other countries stay out.
+        city: The city.
+        exclude_videos: Whether to leave out video clips.
+
+    Returns:
+        The city's pictures by representative date, newest first.
+    """
+    # The query the city's plug-in list uses, so the slideshow plays the order the list shows.
+    return _final(conn, browse.pictures_in_city(conn, roots, country, city), exclude_videos)
 
 
 def _token_path(token: str) -> str:
