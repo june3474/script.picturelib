@@ -625,7 +625,7 @@ def test_albums_root_lists_the_seven_album_nodes_then_the_user_albums_by_name(
         _album("Album 10", ids["Album 10"], "standard", "7"),
         _album("가족 여행", ids["가족 여행"], "standard", "7"),
     ]
-    # Nodes have no art; the user albums' art is checked in the next test.
+    # Nodes have no picture, only the folder icon; the user albums' art is checked in the next test.
     assert [e.item.getArt("thumb") for e in listing.entries[:7]] == [""] * 7
 
 
@@ -765,6 +765,49 @@ def test_system_albums_node_holds_the_system_albums_then_four_nodes_never_all_sy
     _node_library(library_db, make_source)
 
     assert _shown(get("/v1/albums?id=system.system-albums")) == SYSTEM_ALBUMS + SYSTEM_NODES
+
+
+def test_root_entry_points_have_the_folder_icon(get: Get) -> None:
+    """The entry points never have art, so each shows the folder icon.
+
+    Args:
+        get: The request function.
+    """
+    assert {e.label: e.item.getArt("icon") for e in get("/v1/").entries} == {
+        "Albums": "DefaultFolder.png",
+        "Folders": "DefaultFolder.png",
+        "Last folders": "DefaultFolder.png",
+        "Dates": "DefaultFolder.png",
+        "Places": "DefaultFolder.png",
+    }
+
+
+def test_all_video_clips_has_the_video_icon_and_the_nodes_the_folder_icon(
+    library_db: sqlite3.Connection, make_source: SourceBuilder, get: Get
+) -> None:
+    """All video clips has no image for a poster; albums with a poster get no icon.
+
+    Args:
+        library_db: A library connection.
+        make_source: The Source builder.
+        get: The request function.
+    """
+    _library(library_db, make_source, NODE_FILES)
+
+    entries = get("/v1/albums?id=system.system-albums").entries
+
+    shown = [(e.label, e.item.getArt("icon"), bool(e.item.getArt("thumb"))) for e in entries]
+    assert shown == [
+        ("All pictures", "", True),
+        ("All video clips", "DefaultVideo.png", False),
+        ("All pictures and video clips", "", True),
+        ("Recently added pictures", "", True),
+        ("Random pictures", "", True),
+        ("Recently added albums", "DefaultFolder.png", False),
+        ("Random albums", "DefaultFolder.png", False),
+        ("Albums by years", "DefaultFolder.png", False),
+        ("Albums by places", "DefaultFolder.png", False),
+    ]
 
 
 @pytest.mark.usefixtures("user_albums")

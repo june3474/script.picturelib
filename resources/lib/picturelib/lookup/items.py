@@ -7,7 +7,9 @@ the add-on's own screens open.
 - Folder items (album node, album, folder, last folder, year, city) carry ``picturelib.kind`` and
   ``picturelib.count``, plus the kind's own properties. Their ``thumb``, ``poster`` and ``fanart``
   art is the path of the representative picture the caller picked; the ``folder`` items of ``/v2/``
-  get theirs from :mod:`.folder_art`.
+  get theirs from :mod:`.folder_art`. Without any, the item of the system album "All video clips"
+  (``system.all-videos``) has the video icon as ``icon``, and :func:`..kodi.plugin.list_item`
+  gives every other folder item the folder icon. A video clip's own item gets neither.
 - :func:`node_url` is the list an album node opens (PRD §7.6.1): ``/v2/albums?id=<public id>``
   for all seven nodes, as for an album. The album list window opens the same URLs.
 - Picture items are labelled with the file name in NFC (the path keeps the disk spelling). The
@@ -151,7 +153,7 @@ def folder_item(
         kind: ``node``, ``album``, ``folder``, ``lastfolder``, ``year`` or ``city``.
         count: The registered picture count (database, before the validity check); for a node,
             the number of entries it lists.
-        art: Its art by type; ``None`` leaves it out.
+        art: Its art by type; ``None`` shows an icon instead (see the module's description).
         **extra: More ``picturelib.*`` properties, without the prefix.
 
     Returns:
@@ -159,6 +161,10 @@ def folder_item(
     """
     properties = {"picturelib.kind": kind, "picturelib.count": str(count)}
     properties.update((_PREFIX + name, value) for name, value in extra.items())
+    # The system album "All video clips" holds no image, so its item never has a poster. Its icon
+    # is set here, where the public ID is known, so that list_item does not give it the folder icon.
+    if art is None and extra.get("public_id") == "system.all-videos":
+        art = {"icon": "DefaultVideo.png"}
     return Item(label, url, is_folder=True, art=art, properties=properties)
 
 

@@ -2525,6 +2525,38 @@ def test_add_items_adds_folder_without_picture_info(kodi: fakekodi.State) -> Non
 
 
 @pytest.mark.usefixtures("plugin_argv")
+@pytest.mark.parametrize(
+    ("is_folder", "art", "icon"),
+    [
+        (True, None, "DefaultFolder.png"),
+        (True, {}, "DefaultFolder.png"),
+        (True, {"thumb": "/m/사진/a.jpg"}, ""),
+        (True, {"icon": "DefaultVideo.png"}, "DefaultVideo.png"),
+        (False, None, ""),
+    ],
+    ids=["folder", "folder-empty-art", "folder-with-art", "folder-with-own-icon", "no-folder"],
+)
+def test_add_items_gives_only_a_folder_without_art_the_folder_icon(
+    kodi: fakekodi.State, is_folder: bool, art: dict[str, str] | None, icon: str
+) -> None:
+    """Kodi gives widget items no default icon, so a folder without art brings its own.
+
+    Breaks if the icon is missing there, or is added to art the item has or to a video clip.
+
+    Args:
+        kodi: The fake Kodi state.
+        is_folder: Whether the item is a folder.
+        art: The item's art.
+        icon: The icon expected, empty for none.
+    """
+    plugin.add_items([plugin.Item("사진", "/m/사진", is_folder=is_folder, art=art)])
+
+    ((_, listitem, _),) = _added_items(kodi)
+    assert listitem.getArt("icon") == icon
+    assert listitem.getArt("thumb") == (art or {}).get("thumb", "")
+
+
+@pytest.mark.usefixtures("plugin_argv")
 def test_add_items_passes_the_total(kodi: fakekodi.State) -> None:
     """Kodi gets the number of items for its loading progress.
 

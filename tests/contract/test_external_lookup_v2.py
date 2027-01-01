@@ -358,6 +358,29 @@ def test_albums_root_lists_the_nodes_then_the_user_albums_with_v2_urls(
     ]
 
 
+def test_all_video_clips_has_the_video_icon_and_no_picture(
+    get: Get, library_db: sqlite3.Connection, kodi: fakekodi.State, make_source: SourceBuilder
+) -> None:
+    """All video clips shows the video icon, as in ``/v1/``; an album with a poster has no icon.
+
+    Args:
+        get: The request function.
+        library_db: A library connection.
+        kodi: The fake Kodi state.
+        make_source: The Source builder.
+    """
+    _everything(library_db, kodi, make_source)
+
+    listing = _open(get, "/v2/albums?id=system.system-albums")
+
+    # Shown has no icon, so it is read from the items Kodi got.
+    (added,) = [c.args["items"] for c in kodi.plugin_calls if c.function == "addDirectoryItems"]
+    items = cast("list[tuple[str, xbmcgui.ListItem, bool]]", added)
+    icons = {item.getLabel(): item.getArt("icon") for _, item, _ in items}
+    assert (icons["All video clips"], icons["All pictures"]) == ("DefaultVideo.png", "")
+    assert [e.art for e in listing if e.label == "All video clips"] == [{}]
+
+
 @pytest.mark.parametrize("url", ["/v2/nothing", "/v2/albums/extra", "/v3/", "/v3/albums"])
 def test_unknown_route_or_version_fails(get: Get, url: str) -> None:
     """The errors of §3 hold below ``/v2/`` as well.

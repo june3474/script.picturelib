@@ -137,11 +137,16 @@ def list_item(item: Item) -> xbmcgui.ListItem:
         item: The entry.
 
     Returns:
-        The list item with label, path, art, properties, picture info, size and date.
+        The list item with label, path, art (the folder icon for a folder without any),
+        properties, picture info, size and date.
     """
     listitem = xbmcgui.ListItem(label=item.label, path=item.path, offscreen=True)
     if item.art:
         listitem.setArt(dict(item.art))
+    elif item.is_folder:
+        # Kodi gives widget items no default icon, so a folder without art would show nothing. Set
+        # here, not by the builders of the items, so that the root's entry points get it too.
+        listitem.setArt({"icon": "DefaultFolder.png"})
     for key, value in (item.properties or {}).items():
         listitem.setProperty(key, value)
     _set_picture_info(listitem, item)
