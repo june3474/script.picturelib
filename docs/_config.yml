@@ -1,0 +1,18 @@
+# GitHub Pages builds this folder with Jekyll ("Deploy from a branch": main, /docs).
+
+# Jekyll publishes every file of the folder unless it is listed here. README_kr.md is a file for
+# the repository, not a page of the manual site.
+exclude:
+  - README_kr.md
+
+defaults:
+  # The English manual is the front page: without an index.html the root address is a 404.
+  - scope:
+      path: "manual.md"
+    values:
+      permalink: /index.html
+  # _layouts/default.html puts this into <html lang>; every other page stays en-US.
+  - scope:
+      path: "manual-ko.md"
+    values:
+      lang: ko
