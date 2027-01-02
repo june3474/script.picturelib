@@ -114,8 +114,8 @@ dmypy.json
 # CLAUDE
 CLAUDE.md
 .claude/
-.specify/*
-!.specify/memory/
+.specify/
+specs/
 
 # CODEX
 AGENTS.md
