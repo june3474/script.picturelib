@@ -10,6 +10,9 @@ the add-on's own screens open.
   get theirs from :mod:`.folder_art`. Without any, the item of the system album "All video clips"
   (``system.all-videos``) has the video icon as ``icon``, and :func:`..kodi.plugin.list_item`
   gives every other folder item the folder icon. A video clip's own item gets neither.
+- The entry points of a version's root have no such properties and no picture: :func:`entry_point`
+  gives them the folder icon as ``icon`` and as ``thumb``. No other folder item has an icon as
+  ``thumb``.
 - :func:`node_url` is the list an album node opens (PRD §7.6.1): ``/v2/albums?id=<public id>``
   for all seven nodes, as for an album. The album list window opens the same URLs.
 - Picture items are labelled with the file name in NFC (the path keeps the disk spelling). The
@@ -137,9 +140,21 @@ def entry_point(label: str, route: str, version: str) -> Item:
         version: As in :func:`lookup_url`.
 
     Returns:
-        The folder item.
+        The folder item, with the folder icon as ``icon`` and ``thumb``.
     """
-    return Item(label, lookup_url(route, version), is_folder=True)
+    # Why ``thumb``: Kodi's Pictures window gives a folder item without one the picture
+    # "<path>/folder.jpg" if that file exists (CPictureThumbLoader::ProcessFoldersAndArchives).
+    # For these entry points Kodi ends up asking CPluginFile::Exists, which says yes to any
+    # plugin:// URL, but the file cannot be opened: the tile is blank and ``icon`` is never shown.
+    # An empty ``thumb`` counts as none, so it has to name a picture. Album nodes do not need it:
+    # Kodi first looks in the listings it has cached, with the URL's query cut off, and for
+    # "albums?id=..." that is the listing on screen, which holds no folder.jpg.
+    # Why ``icon`` too: Kodi gives widget items no default icon, and list_item adds the folder icon
+    # only to an item without any art, which this one no longer is.
+    icon = "DefaultFolder.png"
+    return Item(
+        label, lookup_url(route, version), is_folder=True, art={"icon": icon, "thumb": icon}
+    )
 
 
 def folder_item(

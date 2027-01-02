@@ -767,18 +767,27 @@ def test_system_albums_node_holds_the_system_albums_then_four_nodes_never_all_sy
     assert _shown(get("/v1/albums?id=system.system-albums")) == SYSTEM_ALBUMS + SYSTEM_NODES
 
 
-def test_root_entry_points_have_the_folder_icon(get: Get) -> None:
-    """The entry points never have art, so each shows the folder icon.
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_root_entry_points_have_the_folder_icon(get: Get, version: str) -> None:
+    """Each entry point has the folder icon as ``icon`` and as ``thumb``, and no other picture.
+
+    Without a ``thumb``, Kodi's Pictures window gives the folder ``<path>/folder.jpg``, a picture
+    that cannot be opened, and shows a blank tile instead of the icon.
 
     Args:
         get: The request function.
+        version: The version whose root is listed.
     """
-    assert {e.label: e.item.getArt("icon") for e in get("/v1/").entries} == {
-        "Albums": "DefaultFolder.png",
-        "Folders": "DefaultFolder.png",
-        "Last folders": "DefaultFolder.png",
-        "Dates": "DefaultFolder.png",
-        "Places": "DefaultFolder.png",
+    kinds = ("icon", "thumb", "poster", "fanart")
+    entries = get(f"/{version}/").entries
+
+    # All four kinds are compared: a ``thumb`` alone would lose the icon that widgets show.
+    assert {e.label: tuple(e.item.getArt(kind) for kind in kinds) for e in entries} == {
+        "Albums": ("DefaultFolder.png", "DefaultFolder.png", "", ""),
+        "Folders": ("DefaultFolder.png", "DefaultFolder.png", "", ""),
+        "Last folders": ("DefaultFolder.png", "DefaultFolder.png", "", ""),
+        "Dates": ("DefaultFolder.png", "DefaultFolder.png", "", ""),
+        "Places": ("DefaultFolder.png", "DefaultFolder.png", "", ""),
     }
 
 

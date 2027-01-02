@@ -145,7 +145,8 @@ def list_item(item: Item) -> xbmcgui.ListItem:
         listitem.setArt(dict(item.art))
     elif item.is_folder:
         # Kodi gives widget items no default icon, so a folder without art would show nothing. Set
-        # here, not by the builders of the items, so that the root's entry points get it too.
+        # here, not by the builders of the items, so that every folder without art gets it. The
+        # root's entry points do not come here: lookup.items.entry_point gives them icon and thumb.
         listitem.setArt({"icon": "DefaultFolder.png"})
     for key, value in (item.properties or {}).items():
         listitem.setProperty(key, value)
